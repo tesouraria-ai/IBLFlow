@@ -1,0 +1,376 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Paleta original do ConciliaFlow (valores HSL do tailwind.config.ts / globals.css). */
+@theme inline {
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-ring-offset-background: hsl(var(--background));
+  --color-overlay: hsl(0 0% 0% / 0.4);
+  --color-chart-1: hsl(var(--chart-1));
+  --color-chart-2: hsl(var(--chart-2));
+  --color-chart-3: hsl(var(--chart-3));
+  --color-chart-4: hsl(var(--chart-4));
+  --color-chart-5: hsl(var(--chart-5));
+  --color-sidebar: hsl(var(--card));
+  --color-sidebar-foreground: hsl(var(--foreground));
+  --color-sidebar-primary: hsl(var(--primary));
+  --color-sidebar-primary-foreground: hsl(var(--primary-foreground));
+  --color-sidebar-accent: hsl(var(--accent));
+  --color-sidebar-accent-foreground: hsl(var(--accent-foreground));
+  --color-sidebar-border: hsl(var(--border));
+  --color-sidebar-ring: hsl(var(--ring));
+
+  --animate-fade-in: fade-in var(--cf-dur-lento) var(--cf-ease-saida);
+  --animate-fade-out: fade-out var(--cf-dur-rapido) var(--cf-ease-entrada);
+  --animate-accordion-down: accordion-down var(--cf-dur-medio) var(--cf-ease-saida);
+  --animate-accordion-up: accordion-up var(--cf-dur-rapido) var(--cf-ease-entrada);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* Accordion: só opacidade e deslocamento (sem animar altura). */
+@keyframes accordion-down {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes accordion-up {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+
+:root {
+  --background: 120 20% 98%;
+  --foreground: 150 10% 15%;
+  --card: 0 0% 100%;
+  --card-foreground: 150 10% 15%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 150 10% 15%;
+  --primary: 130 50% 20%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 120 10% 94%;
+  --secondary-foreground: 150 10% 25%;
+  --muted: 120 10% 94%;
+  --muted-foreground: 150 5% 41%;
+  --accent: 120 15% 90%;
+  --accent-foreground: 130 50% 20%;
+  --destructive: 0 55% 50%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 120 10% 88%;
+  --input: 120 10% 85%;
+  --ring: 130 50% 30%;
+  --radius: 0.5rem;
+  --chart-1: 130 50% 25%;
+  --chart-2: 210 60% 50%;
+  --chart-3: 45 90% 55%;
+  --chart-4: 10 60% 48%;
+  --chart-5: 130 40% 45%;
+
+  --cf-green: 130 50% 25%;
+  --cf-green-light: 130 40% 45%;
+  --cf-red: 10 60% 48%;
+  --cf-blue: 210 60% 50%;
+  --cf-yellow: 45 90% 55%;
+  --cf-gray: 0 0% 92%;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+  /* Campos e listas sempre com as cores do tema (no modo escuro o padrão do navegador deixava fundo branco
+     com texto claro). Classes de fundo específicas continuam valendo, pois estão em camada posterior. */
+  select,
+  textarea,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) {
+    background-color: hsl(var(--card));
+    color: hsl(var(--foreground));
+  }
+  option,
+  optgroup {
+    background-color: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+  }
+  select:disabled,
+  input:disabled,
+  textarea:disabled {
+    background-color: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+  }
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-lg border border-border bg-card text-foreground px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20;
+  }
+}
+
+/* Barras de rolagem do app inteiro (tabelas, listas e painéis): largas, fáceis de pegar e com contraste nos dois temas.
+   Uma regra só; nenhuma tela define barra própria. */
+/* Firefox: só onde ::-webkit-scrollbar não existe (no Chrome/Edge 121+, scrollbar-color anularia a regra de 12 px). */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: auto; scrollbar-color: var(--color-muted-foreground) var(--color-muted); }
+}
+::-webkit-scrollbar { width: 12px; height: 14px; }
+::-webkit-scrollbar-track { background: var(--color-muted); }
+::-webkit-scrollbar-thumb {
+  background: var(--color-muted-foreground);
+  border: 3px solid var(--color-muted);
+  border-radius: 7px;
+  min-width: 48px;
+  min-height: 48px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--color-primary); }
+::-webkit-scrollbar-corner { background: var(--color-muted); }
+
+
+/* ---------- Modo escuro ----------
+   Ativado pela classe .dark no <html> (ver src/lib/tema.ts). Padrão: preferência do sistema operacional. */
+html.dark,
+.dark {
+  color-scheme: dark;
+  --background: 150 12% 8%;
+  --foreground: 120 10% 92%;
+  --card: 150 10% 11%;
+  --card-foreground: 120 10% 92%;
+  --popover: 150 10% 12%;
+  --popover-foreground: 120 10% 92%;
+  --primary: 130 45% 40%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 150 8% 17%;
+  --secondary-foreground: 120 10% 88%;
+  --muted: 150 8% 16%;
+  --muted-foreground: 120 6% 66%;
+  --accent: 150 10% 20%;
+  --accent-foreground: 130 45% 72%;
+  --destructive: 0 62% 52%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 150 8% 22%;
+  --input: 150 8% 27%;
+  --ring: 130 45% 50%;
+  --chart-1: 130 45% 50%;
+  --chart-2: 210 70% 62%;
+  --chart-3: 45 90% 60%;
+  --chart-4: 10 70% 60%;
+  --chart-5: 130 40% 60%;
+
+  /* Tons claros da paleta (fundos e bordas de estado: conciliado, divergente, pendente, futuro) viram tons escuros. */
+  --color-green-50: oklch(0.26 0.059 150);
+  --color-green-100: oklch(0.3 0.077 150);
+  --color-green-200: oklch(0.38 0.094 150);
+  --color-green-300: oklch(0.48 0.119 150);
+  --color-emerald-50: oklch(0.26 0.052 163);
+  --color-emerald-100: oklch(0.3 0.068 163);
+  --color-emerald-200: oklch(0.38 0.083 163);
+  --color-emerald-300: oklch(0.48 0.105 163);
+  --color-red-50: oklch(0.26 0.07 25);
+  --color-red-100: oklch(0.3 0.09 25);
+  --color-red-200: oklch(0.38 0.11 25);
+  --color-red-300: oklch(0.48 0.14 25);
+  --color-amber-50: oklch(0.26 0.059 75);
+  --color-amber-100: oklch(0.3 0.077 75);
+  --color-amber-200: oklch(0.38 0.094 75);
+  --color-amber-300: oklch(0.48 0.119 75);
+  --color-yellow-50: oklch(0.26 0.059 95);
+  --color-yellow-100: oklch(0.3 0.077 95);
+  --color-yellow-200: oklch(0.38 0.094 95);
+  --color-yellow-300: oklch(0.48 0.119 95);
+  --color-blue-50: oklch(0.26 0.063 255);
+  --color-blue-100: oklch(0.3 0.081 255);
+  --color-blue-200: oklch(0.38 0.099 255);
+  --color-blue-300: oklch(0.48 0.126 255);
+  --color-orange-50: oklch(0.26 0.063 50);
+  --color-orange-100: oklch(0.3 0.081 50);
+  --color-orange-200: oklch(0.38 0.099 50);
+  --color-orange-300: oklch(0.48 0.126 50);
+  --color-purple-50: oklch(0.26 0.07 305);
+  --color-purple-100: oklch(0.3 0.09 305);
+  --color-purple-200: oklch(0.38 0.11 305);
+  --color-purple-300: oklch(0.48 0.14 305);
+  --color-slate-50: oklch(0.26 0.01 255);
+  --color-slate-100: oklch(0.3 0.013 255);
+  --color-slate-200: oklch(0.38 0.017 255);
+  --color-slate-300: oklch(0.48 0.021 255);
+  --color-gray-50: oklch(0.26 0.005 260);
+  --color-gray-100: oklch(0.3 0.007 260);
+  --color-gray-200: oklch(0.38 0.008 260);
+  --color-gray-300: oklch(0.48 0.01 260);
+}
+
+/* Textos em tons escuros da paleta ficam claros no modo escuro (só cor de texto; fundos de botão 600/700 não mudam). */
+.dark .text-green-600, .dark .hover\:text-green-600:hover { color: oklch(0.76 0.145 150); }
+.dark .text-green-700, .dark .hover\:text-green-700:hover { color: oklch(0.8 0.136 150); }
+.dark .text-green-800, .dark .hover\:text-green-800:hover { color: oklch(0.86 0.102 150); }
+.dark .text-green-900, .dark .hover\:text-green-900:hover { color: oklch(0.9 0.077 150); }
+.dark .text-emerald-600, .dark .hover\:text-emerald-600:hover { color: oklch(0.76 0.128 163); }
+.dark .text-emerald-700, .dark .hover\:text-emerald-700:hover { color: oklch(0.8 0.12 163); }
+.dark .text-emerald-800, .dark .hover\:text-emerald-800:hover { color: oklch(0.86 0.09 163); }
+.dark .text-emerald-900, .dark .hover\:text-emerald-900:hover { color: oklch(0.9 0.068 163); }
+.dark .text-red-600, .dark .hover\:text-red-600:hover { color: oklch(0.76 0.17 25); }
+.dark .text-red-700, .dark .hover\:text-red-700:hover { color: oklch(0.8 0.16 25); }
+.dark .text-red-800, .dark .hover\:text-red-800:hover { color: oklch(0.86 0.12 25); }
+.dark .text-red-900, .dark .hover\:text-red-900:hover { color: oklch(0.9 0.09 25); }
+.dark .text-amber-600, .dark .hover\:text-amber-600:hover { color: oklch(0.76 0.145 75); }
+.dark .text-amber-700, .dark .hover\:text-amber-700:hover { color: oklch(0.8 0.136 75); }
+.dark .text-amber-800, .dark .hover\:text-amber-800:hover { color: oklch(0.86 0.102 75); }
+.dark .text-amber-900, .dark .hover\:text-amber-900:hover { color: oklch(0.9 0.077 75); }
+.dark .text-yellow-600, .dark .hover\:text-yellow-600:hover { color: oklch(0.76 0.145 95); }
+.dark .text-yellow-700, .dark .hover\:text-yellow-700:hover { color: oklch(0.8 0.136 95); }
+.dark .text-yellow-800, .dark .hover\:text-yellow-800:hover { color: oklch(0.86 0.102 95); }
+.dark .text-yellow-900, .dark .hover\:text-yellow-900:hover { color: oklch(0.9 0.077 95); }
+.dark .text-blue-600, .dark .hover\:text-blue-600:hover { color: oklch(0.76 0.153 255); }
+.dark .text-blue-700, .dark .hover\:text-blue-700:hover { color: oklch(0.8 0.144 255); }
+.dark .text-blue-800, .dark .hover\:text-blue-800:hover { color: oklch(0.86 0.108 255); }
+.dark .text-blue-900, .dark .hover\:text-blue-900:hover { color: oklch(0.9 0.081 255); }
+.dark .text-orange-600, .dark .hover\:text-orange-600:hover { color: oklch(0.76 0.153 50); }
+.dark .text-orange-700, .dark .hover\:text-orange-700:hover { color: oklch(0.8 0.144 50); }
+.dark .text-orange-800, .dark .hover\:text-orange-800:hover { color: oklch(0.86 0.108 50); }
+.dark .text-orange-900, .dark .hover\:text-orange-900:hover { color: oklch(0.9 0.081 50); }
+.dark .text-purple-600, .dark .hover\:text-purple-600:hover { color: oklch(0.76 0.17 305); }
+.dark .text-purple-700, .dark .hover\:text-purple-700:hover { color: oklch(0.8 0.16 305); }
+.dark .text-purple-800, .dark .hover\:text-purple-800:hover { color: oklch(0.86 0.12 305); }
+.dark .text-purple-900, .dark .hover\:text-purple-900:hover { color: oklch(0.9 0.09 305); }
+.dark .text-slate-600, .dark .hover\:text-slate-600:hover { color: oklch(0.76 0.025 255); }
+.dark .text-slate-700, .dark .hover\:text-slate-700:hover { color: oklch(0.8 0.024 255); }
+.dark .text-slate-800, .dark .hover\:text-slate-800:hover { color: oklch(0.86 0.018 255); }
+.dark .text-slate-900, .dark .hover\:text-slate-900:hover { color: oklch(0.9 0.013 255); }
+.dark .text-gray-600, .dark .hover\:text-gray-600:hover { color: oklch(0.76 0.013 260); }
+.dark .text-gray-700, .dark .hover\:text-gray-700:hover { color: oklch(0.8 0.012 260); }
+.dark .text-gray-800, .dark .hover\:text-gray-800:hover { color: oklch(0.86 0.009 260); }
+.dark .text-gray-900, .dark .hover\:text-gray-900:hover { color: oklch(0.9 0.007 260); }
+
+/* Primário como texto/link precisa de mais luz no fundo escuro. */
+.dark .text-primary, .dark .hover\:text-primary:hover { color: hsl(130 45% 62%); }
+
+/* Gráficos (Recharts) */
+.dark .recharts-cartesian-grid line { stroke: hsl(var(--border)); }
+.dark .recharts-cartesian-axis-tick text, .dark .recharts-text { fill: hsl(var(--muted-foreground)); }
+.dark .recharts-default-tooltip { background-color: hsl(var(--popover)) !important; border-color: hsl(var(--border)) !important; color: hsl(var(--popover-foreground)); }
+.dark .recharts-tooltip-cursor { fill: hsl(var(--muted)); }
+
+/* Barra lateral um pouco mais escura no modo escuro. */
+.dark .cf-sidebar { background-color: hsl(130 35% 11%); }
+
+
+/* ===================== Microinterações (só CSS: transform/opacity) =====================
+   Durações 150–250 ms; curvas de saída rápidas para entrar e de entrada para sair. Com
+   prefers-reduced-motion: reduce, tudo é desligado no fim deste arquivo. Linhas de tabela não são animadas. */
+:root {
+  --cf-dur-rapido: 150ms;
+  --cf-dur-medio: 200ms;
+  --cf-dur-lento: 250ms;
+  --cf-ease-saida: cubic-bezier(0.23, 1, 0.32, 1);      /* entra: começa rápido e assenta */
+  --cf-ease-entrada: cubic-bezier(0.55, 0, 1, 0.45);    /* sai: acelera para fora */
+  --cf-ease-movimento: cubic-bezier(0.65, 0, 0.35, 1);  /* desloca de um ponto a outro (indicador) */
+}
+
+@keyframes cf-surgir { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cf-surgir-escala { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes cf-numero { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes cf-brilho { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes cf-check { 0% { opacity: 0; transform: scale(0.5); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes cf-tremer {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+/* 1. Esqueleto: brilho que atravessa (transform) e o conteúdo entra com cross-fade. */
+.cf-esqueleto { position: relative; overflow: hidden; }
+.cf-esqueleto::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, hsl(var(--background) / 0.6), transparent);
+  transform: translateX(-100%); animation: cf-brilho 1.2s var(--cf-ease-movimento) infinite;
+}
+/* Bloco que carrega (cards e tabela do dashboard): esmaece enquanto carrega e volta com cross-fade. */
+.cf-carga { transition: opacity var(--cf-dur-medio) var(--cf-ease-saida); }
+.cf-carga[data-carregando="true"] { opacity: 0.45; }
+/* Indicador "Carregando…" entra suave. */
+[data-indicador-carregamento] { animation: cf-surgir-escala var(--cf-dur-medio) var(--cf-ease-saida); }
+
+/* 3. Números dos totais: cross-fade quando o valor muda (o elemento é recriado a cada valor). */
+.cf-numero { display: inline-block; animation: cf-numero var(--cf-dur-medio) var(--cf-ease-saida); }
+tbody .cf-numero { animation: none; } /* linhas de tabela não animam */
+
+/* 2. Abas: sublinhado que cresce sob a aba escolhida. */
+.cf-aba { position: relative; border-bottom-color: transparent !important; transition: color var(--cf-dur-rapido) var(--cf-ease-saida); }
+.cf-aba::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: hsl(var(--primary));
+  transform: scaleX(0); opacity: 0; transition: transform var(--cf-dur-medio) var(--cf-ease-saida), opacity var(--cf-dur-rapido) var(--cf-ease-saida);
+}
+.cf-aba[aria-selected="true"]::after { transform: scaleX(1); opacity: 1; }
+
+/* 2. Caixa/Competência: fundo que desliza entre os dois botões (mesma largura). */
+.cf-segmentado { position: relative; display: grid; grid-template-columns: 1fr 1fr; isolation: isolate; }
+.cf-segmentado::before {
+  content: ""; position: absolute; inset: 0; width: 50%; background: hsl(var(--primary)); z-index: -1;
+  transform: translateX(0); transition: transform var(--cf-dur-medio) var(--cf-ease-movimento);
+}
+.cf-segmentado[data-lado="2"]::before { transform: translateX(100%); }
+.cf-segmentado > button { transition: color var(--cf-dur-medio) var(--cf-ease-saida); }
+
+/* 4. Modais próprios (camada fixa com fundo escuro): só na abertura — fundo em fade, caixa em fade + escala. */
+.fixed.inset-0.z-50:is(.bg-overlay, .bg-black\/40) { animation: cf-surgir var(--cf-dur-medio) var(--cf-ease-saida); }
+.fixed.inset-0.z-50:is(.bg-overlay, .bg-black\/40) > * { animation: cf-surgir-escala var(--cf-dur-medio) var(--cf-ease-saida); transform-origin: center; }
+
+/* 5. Toast (sonner): entra em fade; no de sucesso, o ícone aparece como um check. */
+[data-sonner-toast] { transition-duration: var(--cf-dur-lento) !important; transition-timing-function: var(--cf-ease-saida) !important; }
+[data-sonner-toast][data-type="success"] [data-icon] { animation: cf-check var(--cf-dur-lento) var(--cf-ease-saida) both; animation-delay: 80ms; }
+
+/* 5. Validação: campo inválido treme uma vez; a mensagem aparece abaixo dele em fade. */
+.cf-campo-invalido, [aria-invalid="true"]:is(input, textarea, select, button) { animation: cf-tremer var(--cf-dur-lento) var(--cf-ease-movimento); }
+.cf-msg-erro { animation: cf-numero var(--cf-dur-medio) var(--cf-ease-saida); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+  .cf-esqueleto::after { display: none; }
+}

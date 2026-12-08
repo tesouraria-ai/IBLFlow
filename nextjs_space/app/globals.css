@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 120 20% 98%;
+    --foreground: 150 10% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 150 10% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 150 10% 15%;
+    --primary: 130 50% 20%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 120 10% 94%;
+    --secondary-foreground: 150 10% 25%;
+    --muted: 120 10% 94%;
+    --muted-foreground: 150 5% 41%;
+    --accent: 120 15% 90%;
+    --accent-foreground: 130 50% 20%;
+    --destructive: 0 55% 50%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 120 10% 88%;
+    --input: 120 10% 85%;
+    --ring: 130 50% 30%;
+    --radius: 0.5rem;
+
+    /* Custom ConciliaFlow tokens */
+    --cf-green: 130 50% 25%;
+    --cf-green-light: 130 40% 45%;
+    --cf-red: 10 60% 48%;
+    --cf-blue: 210 60% 50%;
+    --cf-yellow: 45 90% 55%;
+    --cf-gray: 0 0% 92%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-lg border border-border bg-white px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20;
+  }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 3px;
+}

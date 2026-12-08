@@ -1,0 +1,20 @@
+-- ConciliaFlow · Agendamento da exportação para o Google Sheets · PRÉVIA — NÃO EXECUTAR
+-- Aprovação do dono antes de rodar. Nada aqui é aplicado pelo repositório.
+--
+-- Chamada: POST https://<DOMINIO-DO-APP>/api/sheets/exportar-agendado com o segredo no cabeçalho x-sheets-export-token
+-- (mesmo valor da variável SHEETS_EXPORT_TOKEN do app). O endpoint decide sozinho: só roda se a exportação estiver LIGADA
+-- (catálogo google_sheets_export) e dentro da janela (padrão 07h–19h de São Paulo).
+--
+-- Horário: de hora em hora. Brasília = UTC-3 (sem horário de verão): 7h BRT = 10h UTC ... 19h BRT = 22h UTC.
+--   select cron.schedule('exportacao-sheets-hora', '0 10-22 * * *', $$ ... $$);
+--
+-- O segredo NÃO vai para este arquivo: fica no Vault do Supabase, criado à mão uma única vez, fora do repositório:
+--   select vault.create_secret('<VALOR-DO-SHEETS_EXPORT_TOKEN>', 'sheets_export_token');
+-- E a credencial do Google (conta de serviço, JSON) é o segredo GOOGLE_SERVICE_ACCOUNT_JSON do app — nunca no banco.
+--
+-- Corpo de exemplo (o endpoint ignora campos extras):
+--   '{}'::jsonb
+
+-- Receitas SISGP (aba "Receitas Sisgp" da planilha do mês): mesmo horário e mesma janela da exportação.
+--   POST https://<DOMINIO-DO-APP>/api/sheets/receitas-sisgp-agendado com o mesmo segredo x-sheets-export-token.
+--   select cron.schedule('receitas-sisgp-hora', '0 10-22 * * *', $$ ... $$);

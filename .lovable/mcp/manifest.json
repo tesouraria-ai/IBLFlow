@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "sdk_version": "3.4.0",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://mgemjjubglciliukaijw.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "conciliaflow",
+      "version": "0.1.0",
+      "title": "Conciliaflow"
+    },
+    "tools": [
+      {
+        "name": "listar_contas_bancarias",
+        "title": "Listar contas bancárias",
+        "description": "Lista as contas bancárias cadastradas no ConciliaFlow com seus dados (saldo, banco, filial).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "listar_movimentos",
+        "title": "Listar movimentos",
+        "description": "Lista os movimentos financeiros (lançamentos) mais recentes do ConciliaFlow, com paginação.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limite": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Quantidade máxima de movimentos (1-200)."
+            },
+            "deslocamento": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Quantos movimentos pular (paginação)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}

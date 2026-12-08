@@ -1,0 +1,5 @@
+﻿Data;Competência;Vencimento;Classificação;Plano de Contas;Descrição;Forma de Pagamento;Banco;Filial;Valor;Data de Pagamento;Mês do pagamento;Pago em outro mês;Status;Origem da aprovação
+"2026-11-03";"11/2026";"2026-11-10";"DESPESAS";"Aluguel";"Aluguel ""loja"" nov";"Boleto";"BB ML";"Matriz";"1.500,50";"2026-11-09";"2026-11";"";"pendente";"Sem aprovação"
+"2026-11-05";"10/2026";"2026-11-12";"RECEITAS";"Consórcios";"Pix recebido; estorno";"Pix";"BRADESCO";"-";"-320,10";"2026-10-30";"2026-10";"";"conciliado";"Sem aprovação"
+"2026-11-07";"11/2026";"2026-11-20";"DESPESAS";"-";"Extrato linha quebrada";"-";"-";"Filial 2";"99,99";"-";"-";"";"Executado";"Sem aprovação"
+"2026-11-08";"11/2026";"2026-11-25";"DESPESAS";"Frete";"Frete";"Dinheiro";"CAIXA";"Matriz";"42,00";"-";"-";"";"cancelado";"Sem aprovação"
