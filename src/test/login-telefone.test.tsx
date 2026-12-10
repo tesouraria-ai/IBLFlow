@@ -9,7 +9,7 @@ vi.mock('@/integrations/supabase/client', () => ({
   },
 }));
 vi.mock('@tanstack/react-router', () => ({ createFileRoute: () => (opcoes: any) => ({ options: opcoes }), useNavigate: () => sb.navigate, useSearch: () => ({}) }));
-const servidor = vi.hoisted(() => ({ criar: vi.fn(), redefinir: vi.fn(), definir: vi.fn(), listar: vi.fn(), mapa: new Map<unknown, unknown>() }));
+const servidor = vi.hoisted(() => ({ criar: vi.fn(), redefinir: vi.fn(), definir: vi.fn(), listar: vi.fn(), existeAdmin: vi.fn(), mapa: new Map<unknown, unknown>() }));
 vi.mock('@tanstack/react-start', () => {
   const cadeia: any = { middleware: () => cadeia, inputValidator: () => cadeia, handler: (h: any) => h };
   return {
@@ -23,9 +23,17 @@ vi.mock('@/hooks/use-is-admin', () => ({ useIsAdmin: () => sb.isAdmin, useUserEm
 import { digitosNacionais, exibirTelefone, mascararTelefone, paraE164, telefoneValido } from '@/lib/telefone';
 import { AuthPage } from '@/routes/auth';
 import * as admin from '@/lib/admin.functions';
+import * as primeiroAcesso from '@/lib/primeiro-acesso.functions';
 import { UsuariosAdmin } from '@/components/usuarios-admin';
 
-beforeEach(() => { cleanup(); sb.signIn.mockReset(); sb.isAdmin = true; [servidor.criar, servidor.redefinir, servidor.definir, servidor.listar].forEach(f => f.mockReset()); });
+beforeEach(() => {
+  cleanup();
+  sb.signIn.mockReset();
+  sb.isAdmin = true;
+  [servidor.criar, servidor.redefinir, servidor.definir, servidor.listar, servidor.existeAdmin].forEach(f => f.mockReset());
+  servidor.existeAdmin.mockResolvedValue({ existe: true });
+  servidor.mapa = new Map<unknown, unknown>([[primeiroAcesso.existeAdmin, servidor.existeAdmin]]);
+});
 
 describe('telefone', () => {
   it('máscara (XX) XXXXX-XXXX enquanto digita, inclusive colando com +55', () => {

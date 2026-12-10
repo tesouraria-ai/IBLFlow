@@ -1029,6 +1029,7 @@ export type Database = {
         Args: { _empresa: string; _user: string }
         Returns: boolean
       }
+      promover_primeiro_admin: { Args: { _user_id: string }; Returns: boolean }
       resumo_mes_movimentos: {
         Args: { _criterio?: string; _mes: string; _referencia?: string }
         Returns: Json

@@ -45,12 +45,12 @@ export { PAPEIS, ROTULO_PAPEL, papelDe, type Papel };
 // ---------- Acesso por telefone + senha (somente admin) ----------
 // O telefone pode chegar com máscara ("(99) 99188-1991"), com +55 ou só dígitos; é normalizado para 55 + DDD + número,
 // só dígitos, antes de ir ao Supabase. A senha tem no mínimo 8 caracteres.
-const telefoneE164 = z.string().trim().transform((v, ctx) => {
+export const telefoneE164 = z.string().trim().transform((v, ctx) => {
   const t = telefoneParaGravar(v);
   if (!t) { ctx.addIssue({ code: 'custom', message: 'Telefone inválido. Use um celular com DDD: (XX) XXXXX-XXXX.' }); return z.NEVER; }
   return t;
 });
-const senhaNova = z.string().min(SENHA_MINIMA, `A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.`).max(72, 'A senha pode ter no máximo 72 caracteres.');
+export const senhaNova = z.string().min(SENHA_MINIMA, `A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.`).max(72, 'A senha pode ter no máximo 72 caracteres.');
 export const novoUsuarioSchema = z.object({
   nome: z.string().trim().min(2, 'Informe o nome.').max(120),
   telefone: telefoneE164,
@@ -60,7 +60,7 @@ export const novoUsuarioSchema = z.object({
 export const alterarPapelSchema = z.object({ id: z.string().uuid(), papel: z.enum(PAPEIS) });
 export const redefinirSenhaSchema = z.object({ id: z.string().uuid(), senha: senhaNova });
 export const definirTelefoneSchema = z.object({ id: z.string().uuid(), telefone: telefoneE164 });
-const validar = <T,>(schema: z.ZodType<T>, input: unknown): T => {
+export const validar = <T,>(schema: z.ZodType<T>, input: unknown): T => {
   const r = schema.safeParse(input);
   if (!r.success) throw new Error(r.error.issues[0]?.message ?? 'Dados inválidos.');
   return r.data;

@@ -16,5 +16,10 @@
 - [x] Extratos: repasses conforme sinal e mensagens de duplicidade/documento.
 - [x] Testes de regras e acesso ao preview; Apuração sem alterações em sua carga.
 - [ ] Verificação com usuário autenticado e desempenho da Apuração no publicado: bloqueada por ausência de sessão; tentativa de acesso à conta solicitante não encontrou usuário correspondente. Entrar no preview para permitir validação; não publicar para testar.
+- [x] Primeiro acesso: migração atômica promover_primeiro_admin aplicada, executável somente pelo service_role.
+- [x] Primeiro acesso: servidor sem autenticação prévia e formulário condicional em /auth, sem alterar o login existente.
+- [x] Primeiro acesso: 5 testes novos e 14 testes de login passaram; npx vitest run executado sem criar administrador real.
+- [ ] Suíte geral fora do primeiro acesso: 5 arquivos ainda falham por migrações ausentes no remix e pelo teste IXC que pressupõe secrets ausentes.
+- [ ] Segredos: nove atualizações aguardam os novos valores do usuário; nenhum valor foi alterado.
 
 Fora do escopo: L797 e regra de competência “antes de dezembro”. Não publicar nem executar operações Git.
