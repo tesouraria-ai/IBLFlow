@@ -13,6 +13,7 @@ import { ConferenciaPlanilha } from '@/components/conferencia-planilha';
 import { formatCurrency, formatDate, ordenarContasBancarias, sentidoDoLancamento } from '@/lib/utils';
 import { saldoAntesDe, saldoConciliadoDaConta } from '@/lib/periodo';
 import { useMovimentosDoDia, useResumoMes, useSaldoDiarioConta } from '@/hooks/use-periodo';
+import { AlertaPlanilhaSisgp } from '@/components/alerta-planilha-sisgp';
 import { temPagamento } from '@/lib/resumo-mes';
 import { calendarioDoResumo, transferenciasDoResumo } from '@/lib/resumo-mes';
 import type { Movimento } from '@/lib/types';
@@ -170,6 +171,7 @@ export function CalendarioConciliacao() {
   return (
     <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregando} texto="Carregando o mês…" />
+      <AlertaPlanilhaSisgp />
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2">

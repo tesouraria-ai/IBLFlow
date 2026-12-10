@@ -16,6 +16,7 @@ import { competenciaDoMes, nomePlanilha, NOMES_MESES, type MesRef } from '@/lib/
 import type { ModoProgramacaoSisgp } from '@/lib/programacao-sisgp-run';
 import { EMPRESAS_SISGP_PADRAO, textoQuemLancou } from '@/lib/sisgp';
 import { textoMudancaSisgp } from '@/lib/sisgp-alteracoes';
+import { formatarDataHoraBrasilia, type CamposPlanilhaSisgp } from '@/lib/planilha-sisgp-parada';
 /** Rótulos das ações da Programação SISGP no histórico. */
 const ROTULO_ACAO_PROGRAMACAO: Record<string, string> = { criar: 'criar', atualizar: 'atualizar', cancelar: 'cancelar', vincular: 'vincular (Dinheiro)', pagar: 'pagar (tesouraria)', corrigir_baixa: 'corrigir baixa (sincronização)', desfazer_pagamento: 'desfazer pagamento', restaurar: 'restaurar', duplicado: 'possível duplicado', atualizar_descricao: 'descrição do SISGP' };
 import type { ResultadoExportacao } from '@/lib/exportacao-sheets-run';
@@ -495,13 +496,28 @@ function SecaoHistorico<T extends ItemHistorico>({ id, titulo, tipo, atributo, i
   );
 }
 
+/** Coluna "Última mudança na planilha" (e o aviso de planilha parada) das importações SISGP. Registro antigo: "—". */
+function UltimaMudancaPlanilha({ h }: { h: CamposPlanilhaSisgp }) {
+  return (
+    <>
+      <span data-ultima-mudanca-planilha>Última mudança na planilha: {formatarDataHoraBrasilia(h.ultimaMudancaPlanilha) || '—'}</span>
+      {h.avisoPlanilha && <span className="text-amber-700 font-medium" data-aviso-planilha>{h.avisoPlanilha}</span>}
+    </>
+  );
+}
+/** Data do arquivo no Drive (só no detalhe: a exportação do app também muda o arquivo). */
+function ModificadaNoDrive({ h }: { h: CamposPlanilhaSisgp }) {
+  return h.planilhaModificadaEm ? <p className="text-muted-foreground" data-planilha-modificada-drive>Arquivo modificado no Google Drive em {formatarDataHoraBrasilia(h.planilhaModificadaEm)} (inclui as abas da exportação do app).</p> : null;
+}
+
 function resumoReceitas(h: ResultadoReceitasSisgp) {
-  return <><span>lidas {h.lidas}</span><span>criadas {h.criadas}</span><span>já existiam {h.jaExistentes}</span></>;
+  return <><span>lidas {h.lidas}</span><span>criadas {h.criadas}</span><span>já existiam {h.jaExistentes}</span><UltimaMudancaPlanilha h={h} /></>;
 }
 function detalheReceitas(h: ResultadoReceitasSisgp) {
   return (
     <div className="space-y-1">
       <p>Sumiram da aba (pendência): {h.sumiram ?? '—'} · Mudaram na aba (pendência): {h.mudaram ?? '—'}</p>
+      <ModificadaNoDrive h={h} />
       <p>Ignoradas: {Object.entries(h.ignoradas).filter(([, n]) => n > 0).map(([m, n]) => `${m}: ${n}`).join(' · ') || '—'}</p>
       <PendenciasReceitas h={h} />
       <CanceladasReceitas h={h} />
@@ -518,6 +534,7 @@ function resumoProgramacao(h: ResultadoProgramacaoSisgp) {
       <span data-escopo-execucao>{h.escopo === 'completa' ? 'completa' : h.escopo === 'diario' ? 'diária' : 'completa (anterior)'}</span>
       {!!h.gravacoes && <span>gravações {h.gravacoes}</span>}
       {!!h.adiadas && <span className="text-amber-700" data-adiadas>{h.adiadas} adiadas</span>}
+      <UltimaMudancaPlanilha h={h} />
     </>
   );
 }
@@ -526,6 +543,7 @@ function detalheProgramacao(h: ResultadoProgramacaoSisgp) {
     <div className="space-y-2">
       {h.aviso && <p className="text-amber-700">{h.aviso}</p>}
       {h.erro && <p className="text-red-700">{h.erro}</p>}
+      <ModificadaNoDrive h={h} />
       {(h.acoes ?? []).length > 0 && (
         <ul className="space-y-0.5" data-programacao-acoes>
           {h.acoes.map((a, j) => (
@@ -548,6 +566,7 @@ function resumoDespesas(h: ResultadoDespesasSisgp) {
     <>
       <span>lidas {h.lidas}</span><span>criadas {h.criadas}</span><span>pagas (programação) {h.pagas}</span>
       <span>pendências {h.totalPendencias}</span><span>a revisar {h.totalARevisar ?? 0}</span>
+      <UltimaMudancaPlanilha h={h} />
     </>
   );
 }
@@ -558,6 +577,7 @@ function DetalheDespesas({ h, planos, aoTrocarPlano }: {
     <div className="space-y-2">
       {h.aviso && <p className="text-amber-700">{h.aviso}</p>}
       {h.erro && <p className="text-red-700">{h.erro}</p>}
+      <ModificadaNoDrive h={h} />
       <p>Descrição atualizada: {h.atualizadas ?? 0} · já existiam: {h.jaExistentes} · usuário bloqueado: {h.ignoradas?.usuario_bloqueado ?? 0}</p>
       {Object.entries(h.pendenciasPorMotivo ?? {}).filter(([, n]) => (n ?? 0) > 0).length > 0 && (
         <p>Pendências: {Object.entries(h.pendenciasPorMotivo ?? {}).filter(([, n]) => (n ?? 0) > 0).map(([t, n]) => `${ROTULO_PENDENCIA_DESPESA[t as keyof typeof ROTULO_PENDENCIA_DESPESA]}: ${n}`).join(' · ')}</p>

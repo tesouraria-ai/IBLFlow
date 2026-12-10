@@ -12,6 +12,7 @@ import { GitCompareArrows, Check, X, ChevronsUpDown, ListChecks, Loader2, AlertT
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useServerFn } from '@tanstack/react-start';
+import { AlertaPlanilhaSisgp } from '@/components/alerta-planilha-sisgp';
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import { conciliarEmLote, marcarConciliadoSemBanco } from '@/lib/admin.functions';
 import type { Movimento } from '@/lib/types';
@@ -602,6 +603,7 @@ export function Conciliacao() {
   return (
     <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregando} texto="Carregando o mês…" />
+      <AlertaPlanilhaSisgp />
       <div>
         <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2">
           <GitCompareArrows className="w-6 h-6 text-primary" /> Conciliação

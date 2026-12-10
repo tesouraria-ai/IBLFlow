@@ -13,6 +13,7 @@ import { acharAbaPorNome, linhasDaAbaParaObjetos } from './receitas-sisgp-sync';
 import { contasDoCadastroDb } from './conciliacao-automatica';
 import { aplicarProgramacaoSisgp, carregarCatalogosSisgp, carregarDinheiroCompletoSisgp, carregarLancamentosDaProgramacao, carregarSaidasExtratoSisgp, mesclarLancamentosProgramacao, montarContextoSisgp } from './sisgp-gravacao';
 import { carregarPlanos } from './despesas-sisgp-run';
+import { lerModificacaoPlanilha, marcarMudancaPlanilha, type CamposPlanilhaSisgp } from './planilha-sisgp-parada';
 import { INICIO_SISGP_PADRAO, lerLinhasSisgp, planejarProgramacaoSisgp, podeVerProgramacaoManual, type ItemSisgp, type Pendencia, type PlanoProgramacao } from './sisgp';
 
 export const ABA_PROGRAMACAO_SISGP = 'Programação Sisgp';
@@ -63,7 +64,7 @@ export type ResultadoProgramacaoSisgp = {
   tempos: Record<string, number>;
   /** Escopo da rodada (diária ou completa), títulos da aba inteira, gravações feitas e adiadas para a próxima rodada. */
   escopo: EscopoProgramacao; lidasDaAba?: number; gravacoes?: number; adiadas?: number;
-};
+} & CamposPlanilhaSisgp;
 
 /** Modo da programação (catálogo; padrão: simulação). Valor desconhecido também cai na simulação. */
 export async function carregarModoProgramacao(db: any): Promise<ModoProgramacaoSisgp> {
@@ -178,7 +179,8 @@ export async function importarProgramacaoSisgp(p: {
   const empresa = p.empresa ? p.empresa.toUpperCase() : null;
   const nome = nomePlanilha(config.nomeBase, mes, config.sufixo);
   const escopo: EscopoProgramacao = p.escopo ?? 'completa';
-  const base = { em: agora.toISOString(), mes: competenciaDoMes(mes), planilha: nome, modo, execucaoId: p.execucaoId ?? null, empresa, escopo };
+  const base: { em: string; mes: string; planilha: string; modo: ModoProgramacaoSisgp; execucaoId: string | null; empresa: string | null; escopo: EscopoProgramacao; planilhaModificadaEm?: string | null } =
+    { em: agora.toISOString(), mes: competenciaDoMes(mes), planilha: nome, modo, execucaoId: p.execucaoId ?? null, empresa, escopo };
   const vazio = {
     lidas: 0, lidasEmpresa: 0, criar: 0, atualizar: 0, cancelar: 0, vincular: 0, semAlteracao: 0, pagar: 0, corrigirBaixa: 0, desfazerPagamento: 0, restaurar: 0, duplicados: 0, antesDoInicio: 0, naoReconhecidas: 0, falhas: 0,
     pendencias: [] as Pendencia[], totalPendencias: 0, pendenciasPorMotivo: {} as Record<string, number>, acoes: [] as AcaoProgramacaoSisgp[], totalAcoes: 0, lote: null, tempos: {} as Record<string, number>,
@@ -195,7 +197,7 @@ export async function importarProgramacaoSisgp(p: {
   };
 
   // Leitura da aba: os avisos de negócio (planilha ou aba ausente) voltam como resultado, com o texto próprio.
-  const lido = await medir('lerAba', async (): Promise<{ valores: unknown[][] } | { erro: string }> => {
+  const lido = await medir('lerAba', async (): Promise<{ valores: unknown[][]; modificadaEm: string | null } | { erro: string }> => {
     try {
       const cred = lerCredencialGoogle(env[SEGREDO_GOOGLE]);
       const g = criarClienteGoogle(await obterTokenGoogle(cred, fetchFn, agora.getTime()), fetchFn);
@@ -203,13 +205,16 @@ export async function importarProgramacaoSisgp(p: {
       if (!planilhaId) return { erro: `A planilha "${nome}" não existe. Nada foi importado.` };
       const aba = acharAbaPorNome(await g.abas(planilhaId), ABA_PROGRAMACAO_SISGP);
       if (!aba) return { erro: `A aba "${ABA_PROGRAMACAO_SISGP}" não existe na planilha do mês. Nada foi importado.` };
-      return { valores: await g.lerAba(planilhaId, aba) };
+      const valores = await g.lerAba(planilhaId, aba);
+      // Data de modificação do arquivo no Drive (informativa; uma falha aqui não muda a importação).
+      return { valores, modificadaEm: await lerModificacaoPlanilha(g, planilhaId) };
     } catch (e) {
       return { erro: mensagemSegura(e) };
     }
   });
   if ('erro' in lido) return erro(lido.erro);
   const valores = lido.valores;
+  base.planilhaModificadaEm = lido.modificadaEm;
 
   try {
     // Mesma leitura da tela manual: a aba vira o formato do leitor (cabeçalhos + linhas como objetos).
@@ -297,6 +302,8 @@ export async function executarProgramacaoSisgp(p: Parameters<typeof importarProg
   } catch (e) {
     r = { ...inicio, aviso: null, erro: mensagemSegura(e), lidasEmpresa: 0, criar: 0, atualizar: 0, cancelar: 0, vincular: 0, semAlteracao: 0, pagar: 0, corrigirBaixa: 0, desfazerPagamento: 0, restaurar: 0, duplicados: 0, antesDoInicio: 0, naoReconhecidas: 0, falhas: 0, pendencias: [], totalPendencias: 0, pendenciasPorMotivo: {}, acoes: [], totalAcoes: 0, lote: null, tempos: {}, status: 'erro' } as ResultadoProgramacaoSisgp;
   }
+  // Compara com a execução anterior do mesmo mês (outra rodada; só aviso, uma falha aqui não derruba a importação).
+  r = await marcarMudancaPlanilha({ db: p.db, tipo: TIPO_EXECUCAO_PROGRAMACAO_SISGP, fonte: 'programacao', resultado: r, agora: p.agora });
   // Atualiza o MESMO registro (pela execução); se não existir (início não gravado), grava o resultado como novo.
   const { data, error } = await p.db.from('catalogos').update({ dados: r }).eq('dados->>execucaoId', execucaoId).select('id');
   if (error || !(data ?? []).length) {

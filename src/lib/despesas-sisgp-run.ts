@@ -10,6 +10,7 @@ import { paginar, mensagemSegura, JANELA_HISTORICO, ordenarHistorico } from './e
 import { acharAbaPorNome, avisoDeSeguranca, avisoLeituraSuspeita } from './receitas-sisgp-sync';
 import { contasDoCadastroDb } from './conciliacao-automatica';
 import { montarContextoSisgp, carregarCatalogosSisgp } from './sisgp-gravacao';
+import { lerModificacaoPlanilha, marcarMudancaPlanilha, type CamposPlanilhaSisgp } from './planilha-sisgp-parada';
 import { dadosDoItemSisgp, idSisgp, conciliadoCaixaSisgp, chaveNome, codigoFornecedor, textoDoFornecedor, CONTA_DINHEIRO_SISGP } from './sisgp';
 import { empresaParaComparar } from './sisgp-receitas';
 import {
@@ -39,7 +40,7 @@ export type ResultadoDespesasSisgp = {
     /** Criadas pela regra do título que a regra antiga (valor e data sem olhar o número do título) não criava. */
     recuperadas: number; valorRecuperadas: number };
   porEmpresa?: ResumoSimulacaoDespesas[];
-};
+} & CamposPlanilhaSisgp;
 export type ResumoSimulacaoDespesas = {
   empresa: string; naPlanilha: number; valorPlanilha: number; criar: number; valorCriar: number; pagar: number; atualizar: number; jaNoApp: number;
   /** Possíveis duplicados (não criados): quantidade, valor e lista (linha da planilha → lançamento do app). */
@@ -230,6 +231,8 @@ export async function importarDespesasSisgp(p: {
   const erro = (mensagem: string): ResultadoDespesasSisgp => ({ ...base, ...vazio, status: 'erro', erro: mensagem });
 
   let valores: unknown[][];
+  // Data de modificação do arquivo no Drive (informativa; uma falha aqui não muda a importação).
+  let planilhaModificadaEm: string | null = null;
   try {
     const cred = lerCredencialGoogle(env[SEGREDO_GOOGLE]);
     const g = criarClienteGoogle(await obterTokenGoogle(cred, fetchFn, agora.getTime()), fetchFn);
@@ -238,16 +241,18 @@ export async function importarDespesasSisgp(p: {
     const aba = acharAbaPorNome(await g.abas(planilhaId), ABA_DESPESAS_SISGP);
     if (!aba) return erro(`A aba "${ABA_DESPESAS_SISGP}" não existe na planilha do mês. Nada foi importado.`);
     valores = await g.lerAba(planilhaId, aba);
+    planilhaModificadaEm = await lerModificacaoPlanilha(g, planilhaId);
   } catch (e) {
     return erro(mensagemSegura(e));
   }
+  const comDrive = (r: ResultadoDespesasSisgp): ResultadoDespesasSisgp => ({ ...r, planilhaModificadaEm });
 
   try {
     const bloqueados = p.bloqueados ?? await carregarUsuariosBloqueados(db);
     const { linhas, lidas } = lerDespesasDaAba(valores);
     const importadas = await contarLojasDoMes(db, mes);
     const aviso = avisoDeSeguranca(lidas, importadas);
-    if (aviso) return { ...base, ...vazio, lidas, status: 'aviso', aviso, erro: null };
+    if (aviso) return comDrive({ ...base, ...vazio, lidas, status: 'aviso', aviso, erro: null });
 
     const tri = triarDespesasAba(linhas, base.mes, bloqueados);
     // Trava: linhas Dinheiro com data fora do mês ou ilegível demais → leitura suspeita, nada gravado.
@@ -281,7 +286,7 @@ export async function importarDespesasSisgp(p: {
       pendenciasPorMotivo: pendencias.reduce<Record<string, number>>((acc, x) => ({ ...acc, [x.tipo]: (acc[x.tipo] ?? 0) + 1 }), {}) as ResultadoDespesasSisgp['pendenciasPorMotivo'],
       aRevisar: aRevisar.slice(0, MAX_PENDENCIAS_REGISTRO), totalARevisar: aRevisar.length, erro: null,
     };
-    if (suspeita) return { ...resumo, criadas: 0, pagas: 0, atualizadas: 0, falhas: 0, status: 'aviso', aviso: suspeita, lote: null };
+    if (suspeita) return comDrive({ ...resumo, criadas: 0, pagas: 0, atualizadas: 0, falhas: 0, status: 'aviso', aviso: suspeita, lote: null });
 
     if (p.simular) {
       // Simulação: nada é gravado (nem lançamentos, nem histórico). Mostra o que a importação faria.
@@ -341,19 +346,21 @@ export async function importarDespesasSisgp(p: {
         .eq('id', q.id).eq('updated_at', q.versao).select('id');
       if (error || !(data ?? []).length) falhas.push(q.id); else pagas++;
     }
-    return {
+    return comDrive({
       ...resumo, criadas, pagas, atualizadas, falhas: falhas.length, aviso: null,
       status: falhas.length ? 'parcial' : 'ok', lote: criadas || pagas ? lote : null,
-    };
+    });
   } catch (e) {
-    return erro(mensagemSegura(e));
+    return comDrive(erro(mensagemSegura(e)));
   }
 }
 
 /** Importa e registra no histórico (só contagens, motivos, pendências e aviso; sem segredos). */
 export async function executarDespesasSisgp(p: Parameters<typeof importarDespesasSisgp>[0]): Promise<ResultadoDespesasSisgp> {
-  const r = await importarDespesasSisgp(p);
-  if (p.simular) return r; // simulação não entra no histórico
+  const importada = await importarDespesasSisgp(p);
+  if (p.simular) return importada; // simulação não entra no histórico
+  // Compara com a execução anterior do mesmo mês (só aviso; uma falha aqui não derruba a importação).
+  const r = await marcarMudancaPlanilha({ db: p.db, tipo: TIPO_EXECUCAO_DESPESAS_SISGP, fonte: 'despesas', resultado: importada, agora: p.agora });
   const { error } = await p.db.from('catalogos').insert({ tipo: TIPO_EXECUCAO_DESPESAS_SISGP, posicao: 0, dados: r });
   if (error) console.warn('[despesas-sisgp] não foi possível registrar a execução');
   return r;

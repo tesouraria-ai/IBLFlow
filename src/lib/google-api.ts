@@ -47,6 +47,12 @@ export function criarClienteGoogle(token: string, fetchFn: typeof fetch = fetch)
       return achados[0]?.id ?? null;
     },
 
+    /** Data de modificação do arquivo no Drive (ISO), com o mesmo escopo do Drive já usado para procurar a planilha. */
+    async modificadaEm(planilhaId: string): Promise<string | null> {
+      const j = await chamar<{ modifiedTime?: string }>('Drive (data de modificação)', `${URL_DRIVE}/${encodeURIComponent(planilhaId)}?fields=modifiedTime&supportsAllDrives=true`);
+      return typeof j.modifiedTime === 'string' && j.modifiedTime ? j.modifiedTime : null;
+    },
+
     /** Títulos das abas da planilha. */
     async abas(planilhaId: string): Promise<string[]> {
       const j = await chamar<{ sheets?: { properties?: { title?: string } }[] }>('Sheets (abas)', `${URL_SHEETS}/${planilhaId}?fields=sheets.properties.title`);

@@ -23,6 +23,7 @@ import { FechamentoHistoricoAdmin } from '@/components/fechamento-historico-admi
 import { IxcTesteAdmin } from '@/components/ixc-teste-admin';
 import { IxcSincronizacaoAdmin } from '@/components/ixc-sincronizacao-admin';
 import { ExportacaoSheetsAdmin } from '@/components/exportacao-sheets-admin';
+import { AlertaPlanilhaSisgp } from '@/components/alerta-planilha-sisgp';
 import { CobrancaCadastroAdmin } from '@/components/cobranca-cadastro-admin';
 import { FichaCabecalhoAdmin } from '@/components/ficha-cabecalho-admin';
 import { CampoReais } from '@/components/campo-reais';
@@ -53,6 +54,7 @@ export function Configuracoes() {
   const handleClear = () => { if (!confirmClear) { setConfirmClear(true); return; } clearData(); setConfirmClear(false); toast.success('Tela limpa. Os dados continuam salvos no banco.'); window.location.reload(); };
 
   return <div className="space-y-6">
+    <AlertaPlanilhaSisgp />
     <div><h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><Settings className="w-6 h-6 text-primary" /> Configurações</h1><p className="text-sm text-muted-foreground mt-1">Gerencie contas, saldos, filiais e planos de contas.</p></div>
     <div className="bg-card rounded-xl border shadow-sm p-5 space-y-3"><h3 className="font-display font-semibold">Aparência</h3><p className="text-xs text-muted-foreground">Por padrão segue o tema do sistema operacional{tema === 'sistema' ? ` (agora: ${escuro ? 'escuro' : 'claro'})` : ''}. A escolha fica salva neste navegador.</p><div className="flex border border-border rounded-lg overflow-hidden w-fit text-sm" role="group" aria-label="Tema">{([['sistema', 'Sistema', Monitor], ['claro', 'Claro', Sun], ['escuro', 'Escuro', Moon]] as [Tema, string, typeof Sun][]).map(([valor, rotulo, Icone]) => <button key={valor} type="button" onClick={() => definirTema(valor)} aria-pressed={tema === valor} className={`flex items-center gap-1.5 px-3 py-1.5 ${tema === valor ? 'bg-primary text-primary-foreground' : 'bg-card hover:bg-muted'}`}><Icone className="w-4 h-4" /> {rotulo}</button>)}</div></div>
     <div className="bg-card rounded-xl border shadow-sm p-5 space-y-4"><h3 className="font-display font-semibold flex items-center gap-2"><Database className="w-5 h-5 text-primary" /> Dados</h3><p className="text-sm text-muted-foreground">Total de {totalMovimentos === null ? <Loader2 className="inline w-3.5 h-3.5 animate-spin" /> : formatNumber(totalMovimentos)} movimentos no banco. As alterações ficam salvas no banco.</p><div className="flex gap-3 flex-wrap"><button onClick={handleLoadDemo} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium"><Download className="w-4 h-4" /> Recarregar dados</button><button onClick={handleClear} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${confirmClear ? 'bg-red-600 text-white' : 'border border-red-300 text-red-700'}`}><Trash2 className="w-4 h-4" /> {confirmClear ? 'Confirmar limpeza' : 'Limpar tela'}</button></div></div>
