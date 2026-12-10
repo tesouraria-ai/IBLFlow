@@ -161,4 +161,26 @@ describe('tela Receitas', () => {
     await waitFor(() => expect(linha('Mensalidade Y')!.textContent).toContain('Recebida'));
     expect(cartao('Recebidas/extrato')).toMatch(/R\$ 70,00/);
   });
+
+  it('rejeitar selecionadas em lote: só os pendentes saem (um motivo); o parcial é pulado e avisado; a seleção é limpa', async () => {
+    semear([
+      rec({ id: 'a', item: 'Lote A', valor: 10 }),
+      rec({ id: 'b', item: 'Lote B', dataPagamento: '2026-11-10', valor: 20 }),
+      rec({ id: 'c', item: 'Lote C', status: 'parcial', valor: 30 }),
+    ]);
+    render(<Receitas />);
+    for (const item of ['Lote A', 'Lote B', 'Lote C']) fireEvent.click(screen.getByRole('checkbox', { name: `Selecionar ${item}` }));
+    fireEvent.click(screen.getByRole('button', { name: /^Rejeitar selecionadas \(3\)$/ }));
+    const dialogo = screen.getByRole('dialog', { name: 'Rejeitar' });
+    expect(within(dialogo).getByRole('heading').textContent).toBe('Rejeitar 2 lançamentos');
+    expect(dialogo.querySelector('[data-ignorados]')!.textContent).toContain('1 ignorado(s)');
+    fireEvent.change(within(dialogo).getByLabelText('Motivo da rejeição'), { target: { value: 'Lançado em duplicidade' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Rejeitar' }));
+    await waitFor(() => expect(dadosDe('a').status).toBe('rejeitado'));
+    expect(dadosDe('a')).toMatchObject({ motivoRejeicao: 'Lançado em duplicidade', rejeitadoPor: 'Ana Teste' });
+    expect(dadosDe('b').status).toBe('rejeitado');
+    expect(dadosDe('b').dataPagamento).toBe('2026-11-10');                      // a data fica só no histórico
+    expect(dadosDe('c').status).toBe('parcial');
+    await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Ações nos selecionados' })).toBeNull());
+  });
 });

@@ -346,14 +346,17 @@ describe('regras de pagamento, duplicado, cancelamento e extras da programação
     expect(movimento(f, 'sisgp-ra-9800')!.dados.sisgp.extras).toMatchObject({ lancadoPor: 'BRUNO', ultimoMovimentoPor: 'CARLA' });
   });
 
-  it('lançamento selecionado para pagamento não é sobrescrito: vira pendência "mudou no SISGP"', async () => {
+  it('lançamento selecionado para pagamento segue a mudança do SISGP: atualiza, mantém a situação e registra o antes e o depois', async () => {
     const f = fakeDb(BASE());
     await rodar(f.db, ABA(linha('9900')), 'ligada');
     movimento(f, 'sisgp-ra-9900')!.dados.situacaoPagamento = 'selecionada';
     const { r } = await rodar(f.db, ABA(linha('9900', { valor: 200 })), 'ligada');
-    expect(r.atualizar).toBe(0);
-    expect(r.pendencias.map(p => p.motivo).join(' ')).toMatch(/mudou no SISGP — conferir \(lançamento selecionado/);
-    expect(movimento(f, 'sisgp-ra-9900')!.dados.valor).toBe(150);
+    expect(r.atualizar).toBe(1);
+    expect(r.pendencias.map(p => p.motivo).join(' ')).not.toMatch(/mudou no SISGP/);
+    const dados = movimento(f, 'sisgp-ra-9900')!.dados;
+    expect(dados.valor).toBe(200);
+    expect(dados.situacaoPagamento).toBe('selecionada');
+    expect(dados.historicoAlteracoes).toEqual([expect.objectContaining({ origem: 'programacao-sisgp', situacao: 'selecionada', campos: { valor: { de: 150, para: 200 } } })]);
   });
 
   it('simulação: lista o que pagaria e desfaria, sem gravar nada', async () => {

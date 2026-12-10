@@ -306,14 +306,35 @@ export type PlanoDesfazerConciliacao =
     }
   | { ok: false; motivo: string };
 
+/** Linha do extrato conciliada direto ("Criar lançamento e conciliar" ou o lote do extrato): sem vínculo com um lançamento
+ *  (vinculadoA) e sem grupo (conciliadoCom). Não há lançamento a apontar; desfazer só a volta a pendente. */
+export const ehLinhaDiretaConciliada = (m: M | null | undefined) =>
+  !!m && m.origem === 'extrato' && m.status === 'conciliado' && !String(m.vinculadoA ?? '').trim() && !String(m.conciliadoCom ?? '').trim();
+
+export const MSG_LINHA_EXTRATO_LIGADA = 'Linha do extrato: desfaça a conciliação pelo lançamento ligado a ela.';
+
+/** Linha direta: volta a pendente com os campos da conciliação limpos. O valor original volta, se houver. Plano,
+ *  classificação, data de pagamento e os demais campos ficam. Nada sai do cadastro. */
+function desfazerLinhaDireta(e: M): PlanoDesfazerConciliacao {
+  const descricao = nomeDe(e);
+  const campos = {
+    status: 'pendente', conciliadoCom: undefined, conciliadoPor: undefined, conciliadoEm: undefined, conciliacaoManual: undefined, mescladoEm: undefined,
+    ...(e.valorOriginal != null ? { valor: Number(e.valorOriginal), valorOriginal: undefined } : {}),
+  } as Partial<MovimentoExtrato>;
+  return { ok: true, codigo: `EXTRATO-${String(e.id)}`, alteracoes: [{ id: String(e.id), campos, descricao, tipo: 'extrato' }], remover: [], lista: `linha do extrato «${descricao}»` };
+}
+
 /** Desfaz a conciliação inteira a partir de um lançamento conciliado: ele e as linhas do extrato do grupo voltam a
  *  pendente (valores originais restaurados, conta anterior de volta, conciliadoPor/Em/Com limpos) e o ajuste AJ-…
  *  gerado pela conciliação é removido. A data de pagamento não muda. Não grava nada: o servidor relê o grupo, confere
- *  a regra de conta e grava. Fora: conciliação automática (AUTO-…), linha do extrato como ponto de partida e lote do
- *  servidor (LOTE-…), cujos membros não se identificam com segurança. */
+ *  a regra de conta e grava. Linha do extrato: só a direta (ver ehLinhaDiretaConciliada); com vínculo, desfaz-se pelo
+ *  lançamento ligado. Fora: conciliação automática (AUTO-…) e lote do servidor (LOTE-…), cujos membros não se
+ *  identificam com segurança. */
 export function desfazerConciliacao(anterior: M | undefined, todos: M[] = []): PlanoDesfazerConciliacao {
-  if (!anterior || anterior.status !== 'conciliado' || !String(anterior.conciliadoCom ?? '').trim()) return { ok: false, motivo: 'Este lançamento não está conciliado.' };
-  if (anterior.origem === 'extrato') return { ok: false, motivo: 'Linha do extrato: desfaça a conciliação pelo lançamento ligado a ela.' };
+  if (anterior && ehLinhaDiretaConciliada(anterior)) return desfazerLinhaDireta(anterior);
+  if (!anterior || anterior.status !== 'conciliado') return { ok: false, motivo: 'Este lançamento não está conciliado.' };
+  if (anterior.origem === 'extrato') return { ok: false, motivo: MSG_LINHA_EXTRATO_LIGADA };
+  if (!String(anterior.conciliadoCom ?? '').trim()) return { ok: false, motivo: 'Este lançamento não está conciliado.' };
   if (ehConciliacaoAuto(anterior as any)) return { ok: false, motivo: MSG_DESFAZER_AUTOMATICA };
   const codigo = String(anterior.conciliadoCom);
   if (/^LOTE-/.test(codigo)) return { ok: false, motivo: MSG_DESFAZER_LOTE };
@@ -343,10 +364,10 @@ export function desfazerConciliacao(anterior: M | undefined, todos: M[] = []): P
 /** Confirmação antes de desfazer: "Voltam a pendente: …" com o lançamento, o ajuste e as linhas do extrato. */
 export const confirmacaoDesfazerConciliacao = (lista: string) => `Desfazer a conciliação? Voltam a pendente: ${lista}.`;
 
-/** Quem pode ver o botão "Desfazer conciliação" no lançamento: conciliado, com grupo, sem ser linha do extrato. A regra
- *  de quem pode e o que muda ficam em desfazerConciliacao (e no servidor). */
+/** Quem pode ver o botão "Desfazer conciliação" na linha: lançamento conciliado com grupo, ou linha do extrato conciliada
+ *  direto (sem vínculo). A regra de quem pode e o que muda ficam em desfazerConciliacao (e no servidor). */
 export const temConciliacaoParaDesfazer = (m: M | null | undefined) =>
-  !!m && m.status === 'conciliado' && m.origem !== 'extrato' && !!String(m.conciliadoCom ?? '').trim();
+  !!m && (ehLinhaDiretaConciliada(m) || (m.status === 'conciliado' && m.origem !== 'extrato' && !!String(m.conciliadoCom ?? '').trim()));
 
 // ---------- 5) Criar lançamento a partir do extrato ----------
 

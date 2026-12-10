@@ -69,4 +69,16 @@ describe('botão "Desfazer conciliação" (tela)', () => {
     expect(srv.aplicarMovimentos).not.toHaveBeenCalled();
     expect(srv.removerMovimentosLocal).not.toHaveBeenCalled();
   });
+
+  it('linha do extrato conciliada direto: a confirmação diz "linha do extrato" e grava só ao confirmar', async () => {
+    srv.previa.mockResolvedValue({ codigo: 'EXTRATO-d1', lista: 'linha do extrato «PAGTO TARIFA»', quantidade: 1 });
+    srv.confirmar.mockResolvedValue({ codigo: 'EXTRATO-d1', lista: 'linha do extrato «PAGTO TARIFA»', removidos: [], alterados: [{ id: 'd1', status: 'pendente', valor: 25 }] });
+    render(<DesfazerConciliacao id="d1" isAdmin={true} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer conciliação' }));
+    await waitFor(() => expect(screen.getByText('Desfazer a conciliação? Voltam a pendente: linha do extrato «PAGTO TARIFA».')).toBeTruthy());
+    expect(srv.confirmar).not.toHaveBeenCalled();
+    fireEvent.click(document.querySelector('[data-confirmar-desfazer]') as HTMLElement);
+    await waitFor(() => expect(srv.confirmar).toHaveBeenCalledWith({ data: { id: 'd1' } }));
+    expect(srv.aplicarMovimentos).toHaveBeenCalledWith([expect.objectContaining({ id: 'd1', status: 'pendente', valor: 25 })]);
+  });
 });

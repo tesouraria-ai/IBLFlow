@@ -5,9 +5,11 @@ import { ehVinculoDeExtrato } from '@/lib/conciliacao-extrato';
 import { valorLancamento } from '@/lib/utils';
 import { foraDosTotais, lancamentoCancelado, lancamentoRejeitado } from '@/lib/aprovacoes';
 import { RejeitarDialog } from '@/components/rejeitar-dialog';
-import { alteracoesDaRejeicao, desfazerRejeicao } from '@/lib/rejeicao';
+import { alteracoesDaRejeicao, desfazerRejeicao, podeRejeitarEmLote, rejeitarEmBlocos, separarParaRejeicao } from '@/lib/rejeicao';
 import { useStore } from '@/lib/store';
 import { HistoricoLancamento } from '@/components/historico-lancamento';
+import { DesfazerConciliacao } from '@/components/desfazer-conciliacao';
+import { temConciliacaoParaDesfazer } from '@/lib/conciliacao-regras';
 import { useMovimentosDoPeriodo } from '@/hooks/use-periodo';
 import { formatCurrency, formatDate, movimentoPertenceEmpresa, competenciaDe, formatCompetencia, sentidoNaEdicao } from '@/lib/utils';
 import { NovoLancamentoDialog } from './novo-lancamento-dialog';
@@ -265,6 +267,39 @@ export function Receitas() {
       setRejeitandoId(null);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível rejeitar.'); }
   };
+  // Rejeitar em lote (selecionados): só o pendente, sem conciliação e sem vínculo; o resto é pulado e avisado.
+  // Um motivo para todos; grava em blocos com conferência de versão.
+  const [rejeitandoLote, setRejeitandoLote] = useState<string[] | null>(null);
+  const [ignoradosLote, setIgnoradosLote] = useState(0);
+  const [progressoLote, setProgressoLote] = useState<string | null>(null);
+  const aRejeitarLote = (rejeitandoLote ?? []).map(id => (movimentos ?? []).find((m: any) => String(m.id) === id)).filter(Boolean) as any[];
+  const abrirRejeicaoLote = () => {
+    const { elegiveis, ignorados } = separarParaRejeicao(marcados as any[]);
+    if (!elegiveis.length) {
+      toast.info(`Nenhum selecionado está pendente para rejeitar${ignorados ? ` (${ignorados} ignorado(s))` : ''}.`);
+      return;
+    }
+    setIgnoradosLote(ignorados);
+    setRejeitandoLote(elegiveis.map(m => String(m.id)));
+  };
+  const confirmarRejeicaoLote = async (motivo: string) => {
+    const alvos = aRejeitarLote;
+    setProgressoLote(`0 de ${alvos.length}…`);
+    try {
+      const r = await rejeitarEmBlocos({
+        alvos, motivo, por: await quemAgora(), gravar: gravarPagamentoDoLote,
+        aoGravarBloco: gravados => useStore.getState().aplicarMovimentos(gravados),
+        aoProgredir: (feitos, total) => setProgressoLote(`Salvando ${feitos} de ${total}…`),
+      });
+      // Limpa a seleção; só o que não foi rejeitado (falha ou conflito) segue marcado para revisão.
+      setSelecionados(new Set(r.naoRejeitados));
+      setRejeitandoLote(null);
+      if (r.rejeitados.length) toast.success(`${r.rejeitados.length} receita(s) rejeitada(s): fora dos totais (veja no filtro "Rejeitadas").`);
+      if (ignoradosLote) toast.info(`${ignoradosLote} ignorado(s): não estavam pendentes, ou estavam conciliados ou vinculados.`);
+      if (r.naoRejeitados.length) toast.error(`${r.naoRejeitados.length} não rejeitada(s)${r.erro ? `: ${r.erro}` : ''}. Seguem marcadas para revisão.`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível rejeitar.'); }
+    finally { setProgressoLote(null); setIgnoradosLote(0); }
+  };
   const desfazerRejeicaoDe = async (m: any) => {
     try {
       useStore.getState().aplicarMovimentos(await gravarPagamentoDoLote([{ id: String(m.id), campos: desfazerRejeicao(m) }]));
@@ -368,12 +403,14 @@ export function Receitas() {
             <span className="text-sm font-medium" data-resumo-selecao>{marcados.length} selecionada(s) · {formatCurrency(totalExibido(marcados))}</span>
             {!todosDoFiltro && <button type="button" onClick={selecionarTodosDoFiltro} className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted" data-todos-do-filtro>Selecionar todos do filtro ({receitasOrdenadas.length})</button>}
             {marcados.some((m: any) => podeReceber(m)) && <button type="button" onClick={marcarRecebidas} className="text-sm px-3 py-1.5 rounded-lg border border-green-300 text-green-800 hover:bg-green-50 inline-flex items-center gap-1"><Banknote className="w-4 h-4" /> Marcar como recebidas</button>}
+            {marcados.some((m: any) => podeRejeitarEmLote(m)) && <button type="button" onClick={abrirRejeicaoLote} className="text-sm px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 inline-flex items-center gap-1" data-rejeitar-lote><Ban className="w-4 h-4" /> Rejeitar selecionadas ({marcados.length})</button>}
             {isAdmin && <button type="button" onClick={() => setExcluirLote(true)} className="text-sm px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50">Excluir selecionados</button>}
             {podeResumo && <DescricaoResumoEmLote selecionados={marcados} nomes={nomesResumo} onAplicar={(id, d) => updateMovimento(id, { descricaoResumoFechamento: d } as any)} />}
             <button type="button" onClick={() => setSelecionados(new Set())} className="text-sm px-3 py-1.5 rounded-lg hover:bg-muted">Limpar seleção</button>
           </div>
         )}
         {rejeitando && <RejeitarDialog itens={[rejeitando as any]} onCancelar={() => setRejeitandoId(null)} onConfirmar={confirmarRejeicao} />}
+        {rejeitandoLote && aRejeitarLote.length > 0 && <RejeitarDialog itens={aRejeitarLote} ignorados={ignoradosLote} progresso={progressoLote ?? undefined} onCancelar={() => setRejeitandoLote(null)} onConfirmar={confirmarRejeicaoLote} />}
         {receberIds && aReceber.length > 0 && <ReceberDialog itens={aReceber} bancos={bancos as any} onCancelar={() => setReceberIds(null)} onConfirmar={confirmarReceber} />}
         <ExcluirSelecionados lancamentos={marcados as any} isAdmin={isAdmin} aberto={excluirLote} onAbertoChange={setExcluirLote} onConcluir={() => setSelecionados(new Set())} />
         {colunas.rolagem && <p className="px-3 py-1.5 text-[11px] text-muted-foreground border-b" data-rolagem>Role a tabela para o lado para ver todas as colunas escolhidas (Data, Descrição e Ações ficam fixas).</p>}
@@ -524,6 +561,7 @@ export function Receitas() {
                             : m?.status !== 'conciliado' && !receitaCancelada(m) && <button type="button" onClick={() => setRejeitandoId(String(m.id))} className="p-1 hover:bg-red-50 rounded text-red-700" title="Rejeitar" aria-label={`Rejeitar ${m?.item ?? m.id}`} data-rejeitar={m.id}><Ban className="w-4 h-4" /></button>}
                           <ExcluirLancamento lancamento={m} isAdmin={isAdmin} />
                           <HistoricoLancamento id={String(m.id)} titulo={m.item} lote={m.lote} lancamento={m} />
+                          {isAdmin && temConciliacaoParaDesfazer(m as any) && <DesfazerConciliacao id={String(m.id)} isAdmin={isAdmin} />}
                         </div>
                       )}
                     </td>

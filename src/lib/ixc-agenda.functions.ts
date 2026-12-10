@@ -4,13 +4,14 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { comTrava, gravarOperacoes, planoDoAcesso } from './ixc-sincronizacao.functions';
+import { adquirirTrava, comTrava, creditoDaFichaNoServidor, gravarOperacoes, lerInicioTrava, planoDoAcesso, MENSAGEM_TRAVA_OCUPADA } from './ixc-sincronizacao.functions';
 import type { AcessoChave, ModoLeitura, Operacao, PeriodoLeitura, TravasGravacao } from './ixc-sincronizacao';
+import { MODOS_LEITURA } from './ixc-sincronizacao';
 import { RECURSO } from './ixc-campos';
 import type { Buscar, Env } from './ixc';
 import { ehContaFicha } from './socios';
 import { isoBrasilia } from './painel-agenda';
-import { ACESSOS_AGENDA, HISTORICO_AGENDA, POR_AGENDA, PRAZO_EXECUCAO_MS, TIPO_AGENDA, TIPO_AGENDA_RECEITAS, TIPO_EXECUCAO, contarGravadas, type ReceitasExecucao, type RegistroExecucao, type StatusAgenda, type TemposExecucao } from './ixc-agenda';
+import { ACESSOS_AGENDA, HISTORICO_AGENDA, ORIGEM_MANUAL, POR_AGENDA, PRAZO_EXECUCAO_MS, TIPO_AGENDA, TIPO_AGENDA_RECEITAS, TIPO_EXECUCAO, contarGravadas, type ReceitasExecucao, type RegistroExecucao, type StatusAgenda, type TemposExecucao } from './ixc-agenda';
 
 type Db = any;
 /** Mensagem da trava (comTrava): quando a trava está ocupada, a execução sai sem fazer nada. */
@@ -53,7 +54,8 @@ export async function lerHistoricoAgenda(db: Db, acesso: AcessoChave, limite = H
   return ((data ?? []) as { dados: RegistroExecucao }[]).map(r => r.dados).sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, limite);
 }
 
-async function registrar(db: Db, reg: RegistroExecucao): Promise<void> {
+/** Registra uma execução no histórico (catalogos, tipo ixc_sync_execucao). */
+export async function registrar(db: Db, reg: RegistroExecucao): Promise<void> {
   const { error } = await db.from('catalogos').insert({ tipo: TIPO_EXECUCAO, posicao: 0, dados: reg });
   if (error) throw new Error('Não foi possível registrar a execução da sincronização automática.');
 }
@@ -66,7 +68,9 @@ export const TRAVAS_RECEITAS_AGENDA: Readonly<TravasGravacao> = { despesas: fals
  *  leitura de títulos com erro ou incompleta (despesas), leitura de recebimentos incompleta (recebimentos), prazo
  *  esgotado antes de gravar recebimentos (ficam para a próxima). Cada execução que chega à leitura é registrada. */
 export async function executarSincronizacaoAutomatica(db: Db, acesso: AcessoChave, env: Env, buscar: Buscar,
-  opcoes: { agora?: () => string; creditoFicha?: (id: string) => Promise<unknown>; modo?: ModoLeitura } = {}): Promise<ResultadoAgenda> {
+  opcoes: { agora?: () => string; creditoFicha?: (id: string) => Promise<unknown>; modo?: ModoLeitura;
+    /** "Atualizar agora": a origem e o autor entram no registro; a trava já foi adquirida por quem chamou. */
+    origem?: string; iniciadoPor?: string | null; travaAdquirida?: boolean } = {}): Promise<ResultadoAgenda> {
   const modo: ModoLeitura = opcoes.modo ?? 'completa';
   const agora = opcoes.agora ?? (() => new Date().toISOString());
   const cfg = await lerConfigAgenda(db, acesso);
@@ -85,7 +89,8 @@ export async function executarSincronizacaoAutomatica(db: Db, acesso: AcessoChav
       // `em` (horário de Brasília, ISO -03:00) é gravado junto com `fim`; registros antigos ficam sem ele.
       const fim = agora();
       await registrar(db, { acesso, inicio, fim, em: isoBrasilia(new Date(fim)), status, criados: r.criados, atualizados: r.atualizados, pagos: r.pagos, cancelados: r.cancelados,
-        pendencias: r.pendencias, conflitos: r.conflitos, informativas: r.informativas, erro, ...leitura, receitas, tempos });
+        pendencias: r.pendencias, conflitos: r.conflitos, informativas: r.informativas, erro, ...leitura, receitas, tempos,
+        ...(opcoes.origem ? { origem: opcoes.origem, iniciadoPor: opcoes.iniciadoPor ?? null } : {}) });
       return r;
     };
     let plano;
@@ -155,18 +160,64 @@ export async function executarSincronizacaoAutomatica(db: Db, acesso: AcessoChav
       { ...contDesp, pendencias: pendenciasTotais, conflitos: plano.conflitos.length, informativas: plano.diferencasInformativas.length },
       erroDesp, receitas, tempos);
   };
-  try { return await comTrava(db, acesso, fazer, () => Date.parse(inicio)); }
+  try { return await (opcoes.travaAdquirida ? fazer() : comTrava(db, acesso, fazer, () => Date.parse(inicio))); }
   catch (e) {
     if (e instanceof Error && e.message.startsWith(PREFIXO_TRAVA)) return vazio(acesso, 'ja_rodando');
     throw e;
   }
 }
 
+/** "Atualizar agora" (admin): a MESMA execução da agendada, sem prévia, em segundo plano no servidor. Respeita os
+ *  interruptores (despesas e recebimentos), a pausa e as travas. Só inicia se a trava do acesso estiver livre: o
+ *  retorno 'iniciada' traz o horário em que começou (o registro no histórico sai com esse mesmo início). */
+export type RetornoAtualizacao =
+  | { status: 'iniciada'; iniciadoEm: string }
+  | { status: 'desligada' | 'pausada'; iniciadoEm: null }
+  | { status: 'ja_rodando'; iniciadoEm: null; desde: string | null };
+export async function iniciarAtualizacaoAgora(db: Db, acesso: AcessoChave, modo: ModoLeitura, usuarioId: string | null,
+  env: Env, buscar: Buscar, opcoes: { agora?: () => string; creditoFicha?: (id: string) => Promise<unknown>;
+    executar?: typeof executarSincronizacaoAutomatica } = {}): Promise<RetornoAtualizacao> {
+  const agora = opcoes.agora ?? (() => new Date().toISOString());
+  const cfg = await lerConfigAgenda(db, acesso);
+  const cfgRec = await lerConfigAgenda(db, acesso, TIPO_AGENDA_RECEITAS);
+  if (!(cfg.automatica && !cfg.pausada) && !(cfgRec.automatica && !cfgRec.pausada)) {
+    return { status: !cfg.automatica && !cfgRec.automatica ? 'desligada' : 'pausada', iniciadoEm: null };
+  }
+  let liberar: () => Promise<void>;
+  try { liberar = await adquirirTrava(db, acesso, () => Date.parse(agora()), { iniciadoPor: usuarioId }); }
+  catch (e) {
+    if (e instanceof Error && e.message === MENSAGEM_TRAVA_OCUPADA) return { status: 'ja_rodando', iniciadoEm: null, desde: await lerInicioTrava(db, acesso) };
+    throw e;
+  }
+  const iniciadoEm = agora();
+  const executar = opcoes.executar ?? executarSincronizacaoAutomatica;
+  // Segundo plano: a execução segue no servidor mesmo que a tela feche. Se ela falhar antes de registrar, o histórico
+  // ganha um registro de erro (a tela não fica esperando). A trava é liberada ao fim, em qualquer caso.
+  void executar(db, acesso, env, buscar, { agora, modo, origem: ORIGEM_MANUAL, iniciadoPor: usuarioId, travaAdquirida: true, creditoFicha: opcoes.creditoFicha })
+    .catch(async () => {
+      await registrar(db, { acesso, inicio: iniciadoEm, fim: agora(), em: isoBrasilia(new Date(agora())), status: 'erro_gravacao', modo, periodo: null, lidos: 0,
+        criados: 0, atualizados: 0, pagos: 0, cancelados: 0, pendencias: 0, conflitos: 0, informativas: 0, erro: 'Falha inesperada',
+        origem: ORIGEM_MANUAL, iniciadoPor: usuarioId }).catch(() => undefined);
+    })
+    .finally(() => liberar().catch(() => undefined));
+  return { status: 'iniciada', iniciadoEm };
+}
+
 // ---------- Tela (admin) ----------
-async function exigirAdminAgenda(context: { supabase: Db; userId: string }) {
+export async function exigirAdminAgenda(context: { supabase: Db; userId: string }) {
   const { data, error } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
   if (error || !data) throw new Error('Apenas o administrador pode mexer na sincronização automática.');
 }
+
+export const atualizarAgoraIxc = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ acesso: z.enum(['ibl', 'mlnet']), modo: z.enum(MODOS_LEITURA as [ModoLeitura, ...ModoLeitura[]]) }).parse(d))
+  .handler(async ({ context, data }) => {
+    await exigirAdminAgenda(context as any);
+    const db = (context as any).supabase;
+    return iniciarAtualizacaoAgora(db, data.acesso, data.modo, (context as any).userId ?? null, process.env as Env,
+      fetch as unknown as Buscar, { creditoFicha: (id: string) => creditoDaFichaNoServidor(context as any, id) });
+  });
 
 export const lerAgendaIxc = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])

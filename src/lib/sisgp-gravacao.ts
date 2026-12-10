@@ -4,6 +4,7 @@
 import { lerPorChave } from './leitura-por-chave';
 import { movimentosComDadosNormalizados } from './dados-gravacao';
 import { supabase } from '@/integrations/supabase/client';
+import { ORIGEM_HISTORICO_SISGP } from './sisgp-alteracoes';
 
 /** Cliente do banco: o do navegador (tela) ou o administrativo (importação agendada no servidor). */
 export type ClienteBancoSisgp = { from: (t: string) => any; rpc: (...a: any[]) => any };
@@ -291,7 +292,11 @@ export async function aplicarProgramacaoSisgp(plano: PlanoProgramacao, agora: st
     if (error) r.falhas.push({ id: item.id, motivo: 'não foi possível criar' }); else r.criadas++;
   });
   for (const a of plano.atualizar) acoes.push(async () => {
-    const dados = { ...a.dadosAtuais, ...dadosDoItemSisgp(a.item, agora) };
+    // Válido/selecionado: a mudança do SISGP entra em historicoAlteracoes (antes e depois, quando, origem). A situação
+    // (situacaoPagamento e quem validou) não vem do item, então continua como estava.
+    const registro = a.aposValidacao ? [...(Array.isArray(a.dadosAtuais.historicoAlteracoes) ? a.dadosAtuais.historicoAlteracoes : []),
+      { em: agora, origem: ORIGEM_HISTORICO_SISGP, situacao: a.aposValidacao.situacao, campos: a.aposValidacao.campos }] : undefined;
+    const dados = { ...a.dadosAtuais, ...dadosDoItemSisgp(a.item, agora), ...(registro ? { historicoAlteracoes: registro } : {}) };
     const { data, error } = await sb.update({ dados, updated_at: agora }).eq('id', a.id).eq('updated_at', a.versao).select('id');
     if (error) r.falhas.push({ id: a.id, motivo: 'não foi possível atualizar' });
     else if (!(data ?? []).length) r.falhas.push({ id: a.id, motivo: 'alterado no meio: não sobrescrito' });

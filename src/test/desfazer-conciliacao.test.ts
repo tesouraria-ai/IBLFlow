@@ -9,7 +9,7 @@ vi.mock('@/integrations/supabase/auth-middleware', () => ({ requireSupabaseAuth:
 
 import { confirmarDesfazerConciliacao, previaDesfazerConciliacao } from '@/lib/desfazer-conciliacao.functions';
 import {
-  confirmacaoDesfazerConciliacao, desfazerConciliacao, MSG_DESFAZER_AUTOMATICA, MSG_DESFAZER_LOTE, MSG_SOMENTE_ADMIN_DESFAZER,
+  confirmacaoDesfazerConciliacao, desfazerConciliacao, MSG_DESFAZER_AUTOMATICA, MSG_DESFAZER_LOTE, MSG_LINHA_EXTRATO_LIGADA, MSG_SOMENTE_ADMIN_DESFAZER,
   noLadoInterno, planejarConciliacao, temConciliacaoParaDesfazer,
 } from '@/lib/conciliacao-regras';
 import { desfazerPagamento } from '@/lib/pagamento';
@@ -256,5 +256,112 @@ describe('desfazer conciliação no servidor: gravação com versão, conferênc
   it('lançamento que não está conciliado: recusa sem gravar', async () => {
     const f = bancoFalso({ p1: base({ id: 'p1' }) }, admin);
     await expect(confirmarDesfazerConciliacao({ data: { id: 'p1' }, context: { supabase: f.db, userId: 'u-admin' } } as any)).rejects.toThrow('Este lançamento não está conciliado.');
+  });
+});
+
+// ---------- Linha do extrato conciliada direto ("Criar lançamento e conciliar" ou o lote do extrato) ----------
+// Sem vinculadoA e sem conciliadoCom: não há lançamento ligado. Desfazer volta a pendente, mantendo plano e valor.
+const direta = (c: Record<string, any> = {}): any => extratoBase({
+  id: 'd1', status: 'conciliado', classificacao: 'DESPESAS FINANCEIRAS', planoContas: 'Tarifas Bancárias', item: 'PAGTO TARIFA', valor: 25,
+  dataPagamento: '2026-10-05', conciliadoPor: 'Analista', conciliadoEm: '2026-10-06T10:00:00Z', conciliacaoManual: true, mescladoEm: '2026-10-06T10:00:00Z',
+  lote: 'LOTE-1700000000000', ...c,
+});
+
+describe('linha do extrato conciliada direto: desfazer volta a pendente', () => {
+  it('lib: volta a pendente, limpa só as marcas da conciliação e mantém plano, valor, data e o lote da importação', () => {
+    const p = desfazerConciliacao(direta(), []);
+    expect(p.ok).toBe(true);
+    if (!p.ok) return;
+    expect(p.codigo).toBe('EXTRATO-d1');
+    expect(p.remover).toEqual([]);
+    expect(p.alteracoes).toHaveLength(1);
+    expect(p.alteracoes[0]).toMatchObject({ id: 'd1', tipo: 'extrato' });
+    // Só estes campos mudam; o resto (plano, valor, data de pagamento, lote de importação) fica como está.
+    expect(Object.keys(p.alteracoes[0].campos).sort()).toEqual(['conciliacaoManual', 'conciliadoCom', 'conciliadoEm', 'conciliadoPor', 'mescladoEm', 'status'].sort());
+    expect(p.alteracoes[0].campos).toMatchObject({ status: 'pendente', conciliadoCom: undefined, conciliadoPor: undefined, conciliadoEm: undefined, mescladoEm: undefined });
+    expect(p.lista).toBe('linha do extrato «PAGTO TARIFA»');
+    expect(confirmacaoDesfazerConciliacao(p.lista)).toBe('Desfazer a conciliação? Voltam a pendente: linha do extrato «PAGTO TARIFA».');
+  });
+
+  it('lib: com valorOriginal, o valor volta ao original', () => {
+    const p = desfazerConciliacao(direta({ valor: 0, valorOriginal: 25 }), []);
+    if (!p.ok) throw new Error('plano deveria existir');
+    expect(p.alteracoes[0].campos).toMatchObject({ status: 'pendente', valor: 25, valorOriginal: undefined });
+  });
+
+  it('botão: aparece para a direta; some para linha com vínculo, com grupo ou automática', () => {
+    expect(temConciliacaoParaDesfazer(direta())).toBe(true);
+    expect(temConciliacaoParaDesfazer(direta({ vinculadoA: 'L1' }))).toBe(false);
+    expect(temConciliacaoParaDesfazer(direta({ conciliadoCom: 'CONC-1' }))).toBe(false);
+    expect(temConciliacaoParaDesfazer(direta({ conciliadoCom: 'AUTO-TAILANDIA-d1' }))).toBe(false);
+    expect(temConciliacaoParaDesfazer(direta({ status: 'pendente' }))).toBe(false);
+  });
+
+  it('linha com vínculo (vinculadoA ou conciliadoCom) continua só pelo lançamento ligado', () => {
+    expect(desfazerConciliacao(direta({ vinculadoA: 'L1' }), [])).toEqual({ ok: false, motivo: MSG_LINHA_EXTRATO_LIGADA });
+    expect(desfazerConciliacao(direta({ conciliadoCom: 'CONC-1' }), [])).toEqual({ ok: false, motivo: MSG_LINHA_EXTRATO_LIGADA });
+    expect(MSG_LINHA_EXTRATO_LIGADA).toBe('Linha do extrato: desfaça a conciliação pelo lançamento ligado a ela.');
+  });
+
+  it('AUTO-… e LOTE-… seguem fora, com as mesmas mensagens', () => {
+    expect(desfazerConciliacao(direta({ conciliadoCom: 'AUTO-TAILANDIA-d1' }), [])).toEqual({ ok: false, motivo: MSG_LINHA_EXTRATO_LIGADA });
+    expect(desfazerConciliacao(direta({ conciliadoCom: 'LOTE-1700000000000' }), [])).toEqual({ ok: false, motivo: MSG_LINHA_EXTRATO_LIGADA });
+    expect(desfazerConciliacao(direta({ status: 'pendente' }), [])).toEqual({ ok: false, motivo: 'Este lançamento não está conciliado.' });
+  });
+
+  it('servidor: grava pendente sem as marcas, mantém plano/valor/data/lote e registra quem desfez e quando', async () => {
+    const f = bancoFalso({ d1: direta() }, admin);
+    const r = await confirmarDesfazerConciliacao({ data: { id: 'd1' }, context: { supabase: f.db, userId: 'u-admin' } } as any);
+    expect(r.codigo).toBe('EXTRATO-d1');
+    expect(r.alterados.map(a => a.id)).toEqual(['d1']);
+    const d = f.estado('d1');
+    expect(d).toMatchObject({ status: 'pendente', classificacao: 'DESPESAS FINANCEIRAS', planoContas: 'Tarifas Bancárias', valor: 25, dataPagamento: '2026-10-05', lote: 'LOTE-1700000000000' });
+    for (const k of ['conciliadoCom', 'conciliadoPor', 'conciliadoEm', 'mescladoEm', 'conciliacaoManual']) expect(d[k]).toBeUndefined();
+    const atividade = [...f.tabelas.atividades.values()][0].dados;
+    expect(atividade).toMatchObject({ tipo: 'ajuste', status: 'Desfeita', codigo: 'EXTRATO-d1', usuario: 'Admin Teste', usuarioId: 'u-admin', voltaramPendentes: ['d1'] });
+    expect(atividade.quando).toBeTruthy();
+    expect(atividade.descricao).toContain('desfeita por Admin Teste');
+    expect(atividade.descricao).toContain('linha do extrato «PAGTO TARIFA»');
+  });
+
+  it('servidor: com valorOriginal, grava o valor original', async () => {
+    const f = bancoFalso({ d1: direta({ valor: 0, valorOriginal: 25 }) }, admin);
+    await confirmarDesfazerConciliacao({ data: { id: 'd1' }, context: { supabase: f.db, userId: 'u-admin' } } as any);
+    expect(f.estado('d1')).toMatchObject({ status: 'pendente', valor: 25 });
+    expect(f.estado('d1').valorOriginal).toBeUndefined();
+  });
+
+  it('servidor: linha com lançamento apontando para ela (conciliadoCom = id) não é direta: recusa sem gravar', async () => {
+    const f = bancoFalso({
+      d1: direta(),
+      L1: base({ id: 'L1', status: 'conciliado', conciliadoCom: 'd1' }),
+    }, admin);
+    const antes = JSON.stringify(f.dados());
+    await expect(confirmarDesfazerConciliacao({ data: { id: 'd1' }, context: { supabase: f.db, userId: 'u-admin' } } as any)).rejects.toThrow('Esta linha tem lançamento ligado a ela');
+    expect(JSON.stringify(f.dados())).toBe(antes);
+    expect(f.tabelas.atividades.size).toBe(0);
+  });
+
+  it('servidor: conta fora da conciliação: recusa (a regra automática conciliaria de novo) e não grava', async () => {
+    const f = bancoFalso({ d1: direta({ banco: CONTA_FORA }) }, admin);
+    const antes = JSON.stringify(f.dados());
+    await expect(confirmarDesfazerConciliacao({ data: { id: 'd1' }, context: { supabase: f.db, userId: 'u-admin' } } as any)).rejects.toThrow(/voltaria a ficar conciliado/);
+    expect(JSON.stringify(f.dados())).toBe(antes);
+  });
+
+  it('servidor: não administrador é recusado sem nenhuma escrita', async () => {
+    const f = bancoFalso({ d1: direta() }, { admin: false, contas: CONTAS });
+    const antes = JSON.stringify(f.dados());
+    await expect(previaDesfazerConciliacao({ data: { id: 'd1' }, context: { supabase: f.db, userId: 'u-comum' } } as any)).rejects.toThrow(MSG_SOMENTE_ADMIN_DESFAZER);
+    await expect(confirmarDesfazerConciliacao({ data: { id: 'd1' }, context: { supabase: f.db, userId: 'u-comum' } } as any)).rejects.toThrow(MSG_SOMENTE_ADMIN_DESFAZER);
+    expect(JSON.stringify(f.dados())).toBe(antes);
+    expect(f.tabelas.atividades.size).toBe(0);
+  });
+
+  it('servidor: linha com vínculo é recusada pela regra, sem gravar', async () => {
+    const f = bancoFalso({ d1: direta({ vinculadoA: 'L1' }) }, admin);
+    const antes = JSON.stringify(f.dados());
+    await expect(confirmarDesfazerConciliacao({ data: { id: 'd1' }, context: { supabase: f.db, userId: 'u-admin' } } as any)).rejects.toThrow(MSG_LINHA_EXTRATO_LIGADA);
+    expect(JSON.stringify(f.dados())).toBe(antes);
   });
 });

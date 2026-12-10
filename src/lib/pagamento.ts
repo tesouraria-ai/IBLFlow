@@ -101,15 +101,25 @@ export function pagarNoCaixa(data: string, por: string | null, agora = new Date(
 /** Data de pagamento exige conta: lançamentos sem conta (não extrato) não recebem a data. */
 export const semContaParaPagamento = (lancamentos: Partial<Movimento>[]) => (lancamentos ?? []).filter(m => m.origem !== 'extrato' && !String(m.banco ?? '').trim());
 
+/** Erro de gravação em lote: `gravados` são os lançamentos que já foram salvos antes da falha (ficam salvos). */
+export class GravacaoLoteErro extends Error {
+  gravados: Movimento[];
+  constructor(mensagem: string, gravados: Movimento[]) {
+    super(mensagem);
+    this.name = 'GravacaoLoteErro';
+    this.gravados = gravados;
+  }
+}
+
 /** Relê cada lançamento e confirma a gravação antes de mostrar sucesso ou limpar a seleção. */
 export async function gravarPagamentoDoLote(alteracoes: { id: string; campos: Partial<Movimento> }[]): Promise<Movimento[]> {
   const atualizados: Movimento[] = [];
   for (const a of alteracoes) {
     const { data: linha, error } = await supabase.from('movimentos').select('id, dados, updated_at').eq('id', a.id).single();
-    if (error || !linha) throw new Error(`Não foi possível ler ${a.id}. ${atualizados.length} lançamento(s) já salvo(s).`);
+    if (error || !linha) throw new GravacaoLoteErro(`Não foi possível ler ${a.id}. ${atualizados.length} lançamento(s) já salvo(s).`, [...atualizados]);
     const novo = await aplicarConciliacaoDoCadastro({ ...(linha.dados as any), ...a.campos, id: String(linha.id) }, String(linha.id)) as Movimento;
     const { data: salvo, error: erro } = await supabase.from('movimentos').update({ dados: novo as any, updated_at: new Date().toISOString() }).eq('id', a.id).eq('updated_at', linha.updated_at).select('id');
-    if (erro || !salvo?.length) throw new Error(`Não foi possível salvar ${a.id}, ou ele foi alterado por outra pessoa. ${atualizados.length} lançamento(s) já salvo(s); atualize a tela antes de repetir.`);
+    if (erro || !salvo?.length) throw new GravacaoLoteErro(`Não foi possível salvar ${a.id}, ou ele foi alterado por outra pessoa. ${atualizados.length} lançamento(s) já salvo(s); atualize a tela antes de repetir.`, [...atualizados]);
     atualizados.push(novo);
   }
   return atualizados;

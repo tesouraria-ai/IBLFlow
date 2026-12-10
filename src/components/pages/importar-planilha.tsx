@@ -17,6 +17,7 @@ import { contaDeTodasEmpresas, sentidoInformado } from '@/lib/utils';
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import { podeVerProgramacaoSisgp, type ConfigBloqueioSisgp } from '@/lib/bloqueio-sisgp-manual';
 import { lerBloqueioProgramacaoSisgp } from '@/lib/exportacao-sheets.functions';
+import { AlertaPlanilhaSisgp } from '@/components/alerta-planilha-sisgp';
 import { supabase } from '@/integrations/supabase/client';
 import { linhasDinheiroJaDoIxc, AVISO_DINHEIRO_IXC, TIPO_INICIO_RECEITA } from '@/lib/ixc-receitas-inicio';
 import { apagarLancamentosDoMes, contarLancamentosDoMes } from '@/lib/admin.functions';
@@ -369,6 +370,7 @@ export function ImportarPlanilha({ onNavigate }: { onNavigate?: (pagina: string)
   const tipoAtivo: 'despesas' | 'receitas' = receitasAbas.length && (tipoSisgp === 'receitas' || !sisgpAbas.length || !programacaoVisivel) ? 'receitas' : 'despesas';
   if (sisgpAbas.length || receitasAbas.length) return (
     <div className="space-y-6">
+      <AlertaPlanilhaSisgp />
       <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><FileSpreadsheet className="w-6 h-6 text-primary" /> {tipoAtivo === 'receitas' ? 'Receitas SISGP (caixa)' : 'Programação SISGP'}</h1>
       <div className="bg-card rounded-xl border shadow-sm p-5 space-y-4">
         <label className="text-sm space-y-1 block"><span>Tipo de importação SISGP</span>
@@ -386,6 +388,7 @@ export function ImportarPlanilha({ onNavigate }: { onNavigate?: (pagina: string)
   );
 
   return <div className="space-y-6">
+    <AlertaPlanilhaSisgp />
     <div>
       <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><FileSpreadsheet className="w-6 h-6 text-primary" /> {titulo}</h1>
       <p className="text-sm text-muted-foreground mt-1">Planilha no modelo da RA. Cada campo é lido pelo nome da coluna ({Object.values(CAMPOS).map(rotuloColuna).join(', ')}); cada linha vira um lançamento, inclusive rateios repetidos.</p>

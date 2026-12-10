@@ -13,6 +13,7 @@ import { aplicarCancelamentosReceitasSisgp, aplicarReceitasCaixa } from './sisgp
 import { montarContextoSisgp } from './sisgp-gravacao';
 import { planejarReceitasCaixa, PREFIXO_ID_RECEITA, type ExistenteReceita } from './sisgp-receitas';
 import { contasDoCadastroDb } from './conciliacao-automatica';
+import { lerModificacaoPlanilha, marcarMudancaPlanilha, type CamposPlanilhaSisgp } from './planilha-sisgp-parada';
 
 export const TIPO_EXECUCAO_RECEITAS_SISGP = 'receitas_sisgp_execucao';
 export const HISTORICO_RECEITAS_SISGP = 20;
@@ -33,7 +34,7 @@ export type ResultadoReceitasSisgp = {
   canceladasSisgp: number; canceladas: ItemCanceladaSisgp[];
   /** Receitas que voltaram para N e tiveram o cancelamento desfeito. */
   restauradas: number;
-};
+} & CamposPlanilhaSisgp;
 
 /** Receitas do caixa (Dinheiro e Depósitos Sistema) do mês no banco, para a checagem "já existe" e o sincronismo. */
 export async function carregarReceitasDoMes(db: any, mes: MesRef): Promise<{ existentes: ExistenteReceita[]; sisgp: ReceitaSisgpNoApp[] }> {
@@ -73,6 +74,8 @@ export async function importarReceitasSisgp(p: {
   let valores: unknown[][];
   // Aba "Estornos Sisgp": opcional. Sem ela, a importação segue sem os dados de estorno.
   let valoresEstornos: unknown[][] = [];
+  // Data de modificação do arquivo no Drive (informativa; uma falha aqui não muda a importação).
+  let planilhaModificadaEm: string | null = null;
   try {
     const cred = lerCredencialGoogle(env[SEGREDO_GOOGLE]);
     g = criarClienteGoogle(await obterTokenGoogle(cred, fetchFn, agora.getTime()), fetchFn);
@@ -84,15 +87,17 @@ export async function importarReceitasSisgp(p: {
     valores = await g.lerAba(planilhaId, aba);
     const abaEstornos = acharAbaPorNome(titulos, ABA_ESTORNOS_SISGP);
     if (abaEstornos) valoresEstornos = await g.lerAba(planilhaId, abaEstornos);
+    planilhaModificadaEm = await lerModificacaoPlanilha(g, planilhaId);
   } catch (e) {
     return erro(mensagemSegura(e));
   }
+  const comDrive = (r: ResultadoReceitasSisgp): ResultadoReceitasSisgp => ({ ...r, planilhaModificadaEm });
 
   try {
     const { linhas, lidas } = receitasDaAba(valores);
     const { existentes, sisgp } = await carregarReceitasDoMes(db, mes);
     const aviso = avisoDeSeguranca(lidas, sisgp.length);
-    if (aviso) return { ...base, ...vazio, lidas, status: 'aviso', aviso, erro: null };
+    if (aviso) return comDrive({ ...base, ...vazio, lidas, status: 'aviso', aviso, erro: null });
 
     const bancos = await contasDoCadastroDb(db);
     const filiais = montarContextoSisgp({ bancos: bancos as any, planos: [], catalogos: { contaPrincipal: {}, deParaNatureza: {}, escolhas: {}, escolhasBanco: {} }, movimentos: [], inicio: '' }).filiais;
@@ -113,26 +118,27 @@ export async function importarReceitasSisgp(p: {
       ignoradas: { ...triagem.ignoradas }, pendencias: pendencias.slice(0, MAX_PENDENCIAS_REGISTRO), totalPendencias: pendencias.length,
       pendenciasPorMotivo: contarPendencias(pendencias), erro: null,
     };
-    if (suspeita) return { ...resumo, criadas: 0, status: 'aviso', aviso: suspeita, lote: null, canceladasSisgp: 0, canceladas: [], restauradas: 0 };
+    if (suspeita) return comDrive({ ...resumo, criadas: 0, status: 'aviso', aviso: suspeita, lote: null, canceladasSisgp: 0, canceladas: [], restauradas: 0 });
 
     const grav = await aplicarReceitasCaixa(plano.criar, agora.toISOString(), db);
     const cancelGrav = await aplicarCancelamentosReceitasSisgp(cancel.gravar, agora.toISOString(), db);
     const canceladas = cancel.canceladas.filter(c => cancelGrav.ok.has(c.id));
     const restauradas = cancel.gravar.filter(x => x.acao === 'restaurar' && cancelGrav.ok.has(x.id)).length;
     const falhas = grav.falhas.length + cancelGrav.falhas.length;
-    return {
+    return comDrive({
       ...resumo, criadas: grav.criadas, falhas, aviso: null,
       status: falhas ? 'parcial' : 'ok', lote: grav.criadas ? grav.lote : null,
       canceladasSisgp: canceladas.length, canceladas: canceladas.slice(0, MAX_PENDENCIAS_REGISTRO), restauradas,
-    };
+    });
   } catch (e) {
-    return erro(mensagemSegura(e));
+    return comDrive(erro(mensagemSegura(e)));
   }
 }
 
 /** Importa e registra no histórico (sem segredos: só contagens, motivos, pendências e avisos). */
 export async function executarReceitasSisgp(p: Parameters<typeof importarReceitasSisgp>[0]): Promise<ResultadoReceitasSisgp> {
-  const r = await importarReceitasSisgp(p);
+  // Compara com a execução anterior do mesmo mês (só aviso; uma falha aqui não derruba a importação).
+  const r = await marcarMudancaPlanilha({ db: p.db, tipo: TIPO_EXECUCAO_RECEITAS_SISGP, fonte: 'receitas', resultado: await importarReceitasSisgp(p), agora: p.agora });
   const { error } = await p.db.from('catalogos').insert({ tipo: TIPO_EXECUCAO_RECEITAS_SISGP, posicao: 0, dados: r });
   if (error) console.warn('[receitas-sisgp] não foi possível registrar a execução');
   return r;

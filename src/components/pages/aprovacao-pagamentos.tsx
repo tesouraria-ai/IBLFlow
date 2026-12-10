@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { devolverRecusados } from '@/lib/situacao-pagamento';
 import { useCanAprovar } from '@/hooks/use-can-aprovar';
 import { HistoricoLancamento } from '@/components/historico-lancamento';
+import { avisoSisgpAposValidacao } from '@/lib/sisgp-alteracoes';
 import { empresasParaFiltro } from '@/components/filtro-empresa-conta';
 import { limitesDoMes } from '@/lib/calendar-utils';
 import { contaPertenceEmpresa, contasDasTelas, formatCurrency, formatDate, movimentoPertenceEmpresa, ordenarContasBancarias, valorLancamento } from '@/lib/utils';
@@ -205,6 +206,14 @@ export function AprovacaoPagamentos() {
                 {detalhe.linhaDoTempo.map((e, i) => <li key={i} data-evento={e.tipo}>{ROTULO_EVENTO[e.tipo]} por {quem(e.por) || '—'} em {dataHora(e.em)}{e.tipo === 'recusado' ? ` — motivo: ${e.motivo || '—'}` : ''}{e.tipo === 'alterado' && e.campos?.length ? ` — ${e.campos.join(', ')}` : ''}</li>)}
                 {detalhe.alteradoAposDecisao.length > 0 && <li className="text-amber-700">Alterado depois da decisão ({detalhe.alteradoAposDecisao.join(', ')}): voltou para pendente.</li>}
               </ul>
+              {(() => {
+                // Aviso visível: o SISGP mudou o lançamento depois da validação (valor, vencimento ou descrição).
+                const aviso = avisoSisgpAposValidacao(detalhe as any);
+                return aviso ? <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200" data-aviso-sisgp-validacao>
+                  <p className="font-semibold">{aviso.titulo}</p>
+                  <ul className="list-disc pl-4">{aviso.detalhes.map((d, i) => <li key={i}>{d}</li>)}</ul>
+                </div> : null;
+              })()}
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">Criação e edições (auditoria): <HistoricoLancamento id={String(detalhe.id)} titulo={detalhe.item} lote={(detalhe as any).lote} lancamento={detalhe} /></span>
             </div>
             {podeAprovar && <DialogFooter className="gap-2">

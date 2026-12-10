@@ -12,6 +12,7 @@ import { GitCompareArrows, Check, X, ChevronsUpDown, ListChecks, Loader2, AlertT
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useServerFn } from '@tanstack/react-start';
+import { AlertaPlanilhaSisgp } from '@/components/alerta-planilha-sisgp';
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import { conciliarEmLote, marcarConciliadoSemBanco } from '@/lib/admin.functions';
 import type { Movimento } from '@/lib/types';
@@ -31,9 +32,10 @@ import { sentidoDoLancamento, sentidoInformado } from '@/lib/utils';
 import { camposHerdadosNovo, planosComTipoPadrao } from '@/lib/tipo-despesa';
 import { acompanharFichaSocio, tocaFichaSocio } from '@/lib/ficha-credito-cliente';
 import { RejeitarDialog } from '@/components/rejeitar-dialog';
-import { alteracoesDaRejeicao } from '@/lib/rejeicao';
+import { rejeitarEmBlocos, separarParaRejeicao, uniaoDeIds } from '@/lib/rejeicao';
 import { gravarPagamentoDoLote } from '@/lib/pagamento';
 import { DesfazerConciliacao } from '@/components/desfazer-conciliacao';
+import { ConsultaConciliacao } from '@/components/consulta-conciliacao';
 import { useNomeUsuario } from '@/hooks/use-is-admin';
 import { useDecisoesAprovacao } from '@/hooks/use-decisoes-aprovacao';
 import { baixadaNoIxcFaltaConciliar, enviadoAoBanco, ROTULO_BAIXADA_IXC, statusEfetivo } from '@/lib/aprovacoes';
@@ -145,6 +147,7 @@ function PainelExecucao({ execucao, onContinuar, onFechar }: { execucao: Execuca
 export function Conciliacao() {
   const { mesAno, empresaSelecionada, updateMovimento, aplicarMovimentos, addMovimentos, addAtividade, dataReferencia, bancos, empresas, planoDespesas, planoReceitas, tiposDespesaLembrados } = useStore();
   const [aprovandoExtrato, setAprovandoExtrato] = useState<Movimento | null>(null);
+  const [aba, setAba] = useState<'conciliar' | 'consultar'>('conciliar');
   // Só o mês do topo, pela data de referência (busca no servidor; trocar de aba não refaz a consulta).
   const { movimentos, carregando, erro: erroPeriodo } = useMovimentosDoPeriodo(dataReferencia, [mesAno]);
   const v = formatoCarga({ carregando, erro: erroPeriodo });
@@ -557,22 +560,50 @@ export function Conciliacao() {
       setAprovandoExtrato(null);
     } catch (e: any) { toast.error(e?.message ?? String(e)); }
   };
-  // Rejeitar (linha do banco e/ou lançamento interno selecionados): pede o motivo e grava status "rejeitado" com quem e
-  // quando, conferindo a versão; o rejeitado sai das listas e de todos os totais (a data de pagamento fica no histórico).
+  // Rejeitar em lote: união (sem repetir) das caixas marcadas dos dois lados com as linhas clicadas. Só o pendente, sem
+  // conciliação e sem vínculo, é rejeitado; o resto é pulado e avisado. Um motivo para todos; grava em blocos com
+  // conferência de versão. Rejeitado sai das listas e de todos os totais (a data de pagamento fica no histórico).
   const [rejeitandoIds, setRejeitandoIds] = useState<string[] | null>(null);
+  const [ignoradosRejeicao, setIgnoradosRejeicao] = useState(0);
+  const [progressoRejeicao, setProgressoRejeicao] = useState<string | null>(null);
+  const idsRejeicao = uniaoDeIds(marcadosBanco, marcadosInterno, selectedBanco, selectedInterno);
   const aRejeitar = (rejeitandoIds ?? []).map(id => (movimentos ?? []).find((m: any) => String(m.id) === id)).filter(Boolean) as any[];
+  const abrirRejeicao = () => {
+    const { elegiveis, ignorados } = separarParaRejeicao(idsRejeicao.map(id => (movimentos ?? []).find((m: any) => String(m.id) === id)));
+    if (!elegiveis.length) {
+      toast.info(`Nenhum lançamento pendente para rejeitar${ignorados ? ` (${ignorados} ignorado(s): conciliados, vinculados ou fora de pendente)` : ''}.`);
+      return;
+    }
+    setIgnoradosRejeicao(ignorados);
+    setRejeitandoIds(elegiveis.map(m => String(m.id)));
+  };
   const confirmarRejeicao = async (motivo: string) => {
+    const alvos = aRejeitar;
+    setProgressoRejeicao(`0 de ${alvos.length}…`);
     try {
-      const alteracoes = aRejeitar.map(m => ({ id: String(m.id), campos: alteracoesDaRejeicao(m, motivo, usuarioNome ?? null) }));
-      aplicarMovimentos(await gravarPagamentoDoLote(alteracoes));
-      toast.success(`${alteracoes.length} lançamento(s) rejeitado(s): fora dos totais.`);
-      setRejeitandoIds(null); setSelectedBanco(null); setSelectedInterno(null);
+      const r = await rejeitarEmBlocos({
+        alvos, motivo, por: usuarioNome ?? null, gravar: gravarPagamentoDoLote,
+        aoGravarBloco: gravados => aplicarMovimentos(gravados),
+        aoProgredir: (feitos, total) => setProgressoRejeicao(`Salvando ${feitos} de ${total}…`),
+      });
+      // Limpa as marcações; só o que não foi rejeitado (falha ou conflito) segue marcado para revisão.
+      const naoRejeitados = new Set(r.naoRejeitados);
+      setMarcadosBanco(s => new Set([...s].filter(id => naoRejeitados.has(id))));
+      setMarcadosInterno(s => new Set([...s].filter(id => naoRejeitados.has(id))));
+      setSelectedBanco(s => (s && naoRejeitados.has(s) ? s : null));
+      setSelectedInterno(s => (s && naoRejeitados.has(s) ? s : null));
+      setRejeitandoIds(null);
+      if (r.rejeitados.length) toast.success(`${r.rejeitados.length} lançamento(s) rejeitado(s): fora dos totais.`);
+      if (ignoradosRejeicao) toast.info(`${ignoradosRejeicao} ignorado(s): não estavam pendentes, ou estavam conciliados ou vinculados.`);
+      if (r.naoRejeitados.length) toast.error(`${r.naoRejeitados.length} não rejeitado(s)${r.erro ? `: ${r.erro}` : ''}. Seguem marcados para revisão.`);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível rejeitar.'); }
+    finally { setProgressoRejeicao(null); setIgnoradosRejeicao(0); }
   };
 
   return (
     <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregando} texto="Carregando o mês…" />
+      <AlertaPlanilhaSisgp />
       <div>
         <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2">
           <GitCompareArrows className="w-6 h-6 text-primary" /> Conciliação
@@ -580,6 +611,21 @@ export function Conciliacao() {
         <p className="text-sm text-muted-foreground mt-1">Compare movimentos bancários com lançamentos internos{carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando o mês…</span>}</p>
       </div>
 
+      <div role="tablist" aria-label="Conciliação" className="flex gap-1 border-b">
+        {([['conciliar', 'Conciliar'], ['consultar', 'Consultar conciliação']] as const).map(([id, rotulo]) => (
+          <button key={id} type="button" role="tab" id={`aba-conciliacao-${id}`} aria-selected={aba === id} aria-controls={`painel-conciliacao-${id}`}
+            onClick={() => setAba(id)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${aba === id ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {aba === 'consultar' ? (
+        <div role="tabpanel" id="painel-conciliacao-consultar" aria-labelledby="aba-conciliacao-consultar">
+          <ConsultaConciliacao isAdmin={isAdmin} />
+        </div>
+      ) : (
+      <div role="tabpanel" id="painel-conciliacao-conciliar" aria-labelledby="aba-conciliacao-conciliar" className="space-y-6">
       {/* Resumo */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-amber-50 rounded-lg p-3 border border-amber-200 shadow-sm">
@@ -627,7 +673,7 @@ export function Conciliacao() {
       </div>
 
       <ParesSugeridos pares={pares} duplicatas={duplicatas} isAdmin={isAdmin} aprovar={aprovarPares} mes={prefixoMes} />
-      {rejeitandoIds && aRejeitar.length > 0 && <RejeitarDialog itens={aRejeitar} onCancelar={() => setRejeitandoIds(null)} onConfirmar={confirmarRejeicao} />}
+      {rejeitandoIds && aRejeitar.length > 0 && <RejeitarDialog itens={aRejeitar} ignorados={ignoradosRejeicao} progresso={progressoRejeicao ?? undefined} onCancelar={() => setRejeitandoIds(null)} onConfirmar={confirmarRejeicao} />}
       <EditarLancamentoDialog m={lancamentoEditado ?? null} form={editForm} setForm={setEditForm} sentido={sentidoDoLancamento(lancamentoEditado as any)} planos={planosEdicao}
         bancos={bancos as any} empresas={empresas as any} isAdmin={isAdmin} salvando={salvandoEdicao} onSalvar={() => void salvarEdicao()} onCancelar={fecharEdicao}
         alterado={edicaoProtegida.alterado} onAtualizar={atualizarEdicao} aviso={jaConciliado(lancamentoEditado) ? AVISO_CONCILIADO_PLANO : null} />
@@ -648,10 +694,10 @@ export function Conciliacao() {
           className="flex items-center gap-1.5 border border-green-300 text-green-700 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 hover:bg-green-50 transition">
           <Check className="w-4 h-4" /> Aprovar
         </button>
-        <button onClick={() => setRejeitandoIds([selectedBanco, selectedInterno].filter((x): x is string => !!x))}
-          disabled={!selectedBanco && !selectedInterno}
+        <button onClick={abrirRejeicao} disabled={!idsRejeicao.length}
+          title="Rejeita as linhas marcadas e a clicada (só pendentes, sem conciliação nem vínculo); um motivo para todas"
           className="flex items-center gap-1.5 border border-red-300 text-red-700 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 hover:bg-red-50 transition">
-          <X className="w-4 h-4" /> Rejeitar
+          <X className="w-4 h-4" /> {idsRejeicao.length ? `Rejeitar (${idsRejeicao.length})` : 'Rejeitar'}
         </button>
         {(
           <button onClick={abrirResumoLote} disabled={!selBanco.length || !selInterno.length || !!execucao || !!bloqueioSel}
@@ -819,6 +865,8 @@ export function Conciliacao() {
             </>}
           </div>
         </div>
+      )}
+      </div>
       )}
     </div>
   );
