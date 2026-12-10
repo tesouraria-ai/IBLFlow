@@ -147,20 +147,21 @@ describe('busca reversa por título', () => {
     const sug = sugestoesParaLancamento(TUDO, ids);
     expect(sug.map(p => p.extratoId)).toEqual(['e10']);
   });
-  it('buscarIdsPorTitulo consulta o banco pelo id, nº do título e título SISGP', async () => {
+  it('buscarIdsPorTitulo consulta o banco pelo id, nº do título e título SISGP (até 50)', async () => {
     const chamadas: string[] = [];
-    const linhas = (rs: any[]) => ({ data: rs, count: rs.length, error: null });
-    const q = (resp: any) => {
+    const resp = { data: [{ id: 'l1', dados: { origem: 'manual', sisgp: { numeroTitulo: '5521' } } }], count: 1, error: null };
+    const q = () => {
       const b: any = {
         select: () => b, eq: (c: string, v: string) => { chamadas.push(`${c}=${v}`); return b; },
-        order: () => b, range: async () => resp,
+        limit: (n: number) => { chamadas.push(`limit=${n}`); return b; },
+        then: (ok: any, falha: any) => Promise.resolve(resp).then(ok, falha),
       };
       return b;
     };
-    const db = { from: () => q(linhas([{ id: 'l1', dados: { origem: 'manual', sisgp: { numeroTitulo: '5521' } } }])) };
+    const db = { from: () => q() };
     const ids = await buscarIdsPorTitulo(db, '5521');
     expect(ids).toEqual(['l1']);
-    expect(chamadas).toEqual(['id=5521', 'dados->>numeroTitulo=5521', 'dados->sisgp->>numeroTitulo=5521']);
+    expect(chamadas).toEqual(['id=5521', 'limit=50', 'dados->>numeroTitulo=5521', 'limit=50', 'dados->sisgp->>numeroTitulo=5521', 'limit=50']);
   });
 });
 

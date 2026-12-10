@@ -1,6 +1,6 @@
 // Banco falso para os testes da consulta de conciliações: registra cada consulta (com as operações) e responde
 // conforme o cenário. Os filtros de igualdade e de "in" são aplicados; os demais (gte, lt, ilike, or) só são registrados.
-export const cenario: { linhas: any[]; lancamentos: any[]; total: number; erro: boolean } = { linhas: [], lancamentos: [], total: 0, erro: false };
+export const cenario: { linhas: any[]; lancamentos: any[]; total: number; erro: boolean; travado: boolean } = { linhas: [], lancamentos: [], total: 0, erro: false, travado: false };
 export const chamadas: { select: unknown; head: boolean; ops: any[][] }[] = [];
 
 const acessor: Record<string, (r: any) => unknown> = {
@@ -27,7 +27,7 @@ function responder(ctx: { select: unknown; head: boolean; ops: any[][] }) {
   return { data: saida, count: null, error: null };
 }
 
-const METODOS = ['select', 'eq', 'neq', 'not', 'gte', 'lt', 'lte', 'ilike', 'or', 'in', 'order', 'range'];
+const METODOS = ['select', 'eq', 'neq', 'not', 'gte', 'lt', 'lte', 'ilike', 'or', 'in', 'order', 'range', 'limit'];
 
 export function criarDbFalso() {
   return {
@@ -42,7 +42,7 @@ export function criarDbFalso() {
           return b;
         };
       }
-      b.then = (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) => Promise.resolve(responder(ctx)).then(ok, falha);
+      b.then = (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) => (cenario.travado ? new Promise(() => {}) : Promise.resolve(responder(ctx))).then(ok, falha);
       return b;
     },
   };
@@ -50,5 +50,5 @@ export function criarDbFalso() {
 
 export function zerar() {
   chamadas.length = 0;
-  cenario.linhas = []; cenario.lancamentos = []; cenario.total = 0; cenario.erro = false;
+  cenario.linhas = []; cenario.lancamentos = []; cenario.total = 0; cenario.erro = false; cenario.travado = false;
 }
