@@ -29,6 +29,17 @@ const logo = (
   </h1>
 );
 
+/** Mostra o erro do login; nos erros que não são de rede nem de senha, inclui o código do servidor
+ *  (ex.: phone_provider_disabled) para o diagnóstico, sem expor dados do usuário. */
+function avisarErroLogin(erro: unknown) {
+  const e = (erro ?? {}) as { status?: number; code?: string; message?: string };
+  console.error("[login] falha ao entrar", { status: e.status, code: e.code, message: e.message });
+  const detalhe = [e.code, e.status ? `HTTP ${e.status}` : ""].filter(Boolean).join(" · ");
+  const mensagem = mensagemErroLogin(erro);
+  if (detalhe && e.code !== "invalid_credentials" && e.status !== 400) toast.error(mensagem, { description: `Código: ${detalhe}` });
+  else toast.error(mensagem);
+}
+
 export function AuthPage() {
   const navigate = useNavigate();
   const { next } = useSearch({ strict: false }) as { next?: string };
@@ -68,10 +79,10 @@ export function AuthPage() {
     try {
       const { error } = await supabase.auth.signInWithPassword({ phone, password: senha });
       // Rede (sem internet / sem resposta) ≠ telefone ou senha errados ≠ outros erros do servidor.
-      if (error) { toast.error(mensagemErroLogin(error)); return; }
+      if (error) { avisarErroLogin(error); return; }
       ir();
     } catch (erro) {
-      toast.error(mensagemErroLogin(erro));
+      avisarErroLogin(erro);
     } finally {
       setCarregando(false);
     }
