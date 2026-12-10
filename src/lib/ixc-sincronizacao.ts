@@ -513,7 +513,12 @@ export function buscarSaidaPagamento(candidatos: readonly RegistroApp[], t: { em
   const pool = outraConta ? todos.filter(r => mesmaEmpresa(String(r.dados.empresaNome ?? ''), t.empresa)) : daConta;
   // Já conciliada com outro lançamento tem precedência: um pagamento que já está no app nunca é criado de novo.
   const ja = pool.find(r => !linhaPendente(r.dados));
-  if (ja) return { tipo: 'conciliada', linha: ja, com: String(ja.dados.conciliadoCom ?? ja.dados.vinculadoA ?? ''), outraConta };
+  // Linha conciliada sem vínculo a outro lançamento (ex.: criada direto do extrato): o próprio id e a descrição identificam.
+  if (ja) {
+    const descricao = String(ja.dados.item ?? ja.dados.historicoBanco ?? '').trim();
+    const com = String(ja.dados.conciliadoCom ?? ja.dados.vinculadoA ?? '') || [String(ja.id), descricao].filter(Boolean).join(' — ');
+    return { tipo: 'conciliada', linha: ja, com, outraConta };
+  }
   const pendentes = pool.filter(r => linhaPendente(r.dados));
   if (pendentes.length) return { tipo: pendentes.length === 1 ? 'unica' : 'varias', linhas: pendentes, outraConta };
   return { tipo: 'nenhuma' };

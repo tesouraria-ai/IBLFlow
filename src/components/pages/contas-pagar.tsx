@@ -60,6 +60,7 @@ import { filiaisParaFiltro, passaFilial } from '@/lib/filtros-filial';
 import { useAcessoStore } from '@/hooks/use-acesso';
 import { moverEmpresa, voltarPendente } from '@/lib/correcoes-pagamentos.functions';
 import { DesfazerConciliacao } from '@/components/desfazer-conciliacao';
+import { PainelVerConciliacao } from '@/components/painel-ver-conciliacao';
 import { temConciliacaoParaDesfazer } from '@/lib/conciliacao-regras';
 import { sisgpAposEdicao } from '@/lib/sisgp-edicao';
 import { useServerFn } from '@tanstack/react-start';
@@ -84,6 +85,7 @@ export function ContasPagar() {
   const { empresaSelecionada, updateMovimento, planoDespesas, planoReceitas, bancos, empresas, lembrarTipoDespesa } = useStore();
   const moverEmpresaFn = useServerFn(moverEmpresa);
   const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+  const [verConciliacaoId, setVerConciliacaoId] = useState<string | null>(null);
   const versaoAcesso = useAcessoStore(s => s.versao);
   const [filialFiltro, setFilialFiltro] = useState('Todas');
   // "Entra no resumo do fechamento?": só admin e aprovador (mesmo acesso da tela Fechamento) veem a caixa, a coluna e o filtro.
@@ -753,6 +755,12 @@ export function ContasPagar() {
                               <button onClick={() => void iniciarEdicao(m)} className="p-1 hover:bg-blue-50 rounded text-blue-700" title="Editar" aria-label="Editar"><Edit2 className="w-4 h-4" /></button>
                               <ExcluirLancamento lancamento={m} completar={completarLista} isAdmin={isAdmin} />
                               <HistoricoLancamento id={String(m.id)} titulo={m.item} lote={m.lote} lancamento={m} carregarCompleto={carregarCompleto} />
+                              {(m.status === 'conciliado' || m.conciliadoCom) && (
+                                <button type="button" onClick={() => setVerConciliacaoId(String(m.id))} className="px-2 py-1 rounded border text-xs hover:bg-muted">Ver conciliação</button>
+                              )}
+                              {verConciliacaoId === String(m.id) && (
+                                <PainelVerConciliacao aberto lancamentoId={String(m.id)} isAdmin={isAdmin} onFechar={() => setVerConciliacaoId(null)} onDesfeito={() => setVerConciliacaoId(null)} />
+                              )}
                               {isAdmin && temConciliacaoParaDesfazer(m as any) && <DesfazerConciliacao id={String(m.id)} isAdmin={isAdmin} />}
                             </>}
                           </div>

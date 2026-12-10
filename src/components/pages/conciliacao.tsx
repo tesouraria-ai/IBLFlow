@@ -34,6 +34,7 @@ import { RejeitarDialog } from '@/components/rejeitar-dialog';
 import { rejeitarEmBlocos, separarParaRejeicao, uniaoDeIds } from '@/lib/rejeicao';
 import { gravarPagamentoDoLote } from '@/lib/pagamento';
 import { DesfazerConciliacao } from '@/components/desfazer-conciliacao';
+import { ConsultaConciliacao } from '@/components/consulta-conciliacao';
 import { useNomeUsuario } from '@/hooks/use-is-admin';
 import { useDecisoesAprovacao } from '@/hooks/use-decisoes-aprovacao';
 import { baixadaNoIxcFaltaConciliar, enviadoAoBanco, ROTULO_BAIXADA_IXC, statusEfetivo } from '@/lib/aprovacoes';
@@ -145,6 +146,7 @@ function PainelExecucao({ execucao, onContinuar, onFechar }: { execucao: Execuca
 export function Conciliacao() {
   const { mesAno, empresaSelecionada, updateMovimento, aplicarMovimentos, addMovimentos, addAtividade, dataReferencia, bancos, empresas, planoDespesas, planoReceitas, tiposDespesaLembrados } = useStore();
   const [aprovandoExtrato, setAprovandoExtrato] = useState<Movimento | null>(null);
+  const [aba, setAba] = useState<'conciliar' | 'consultar'>('conciliar');
   // Só o mês do topo, pela data de referência (busca no servidor; trocar de aba não refaz a consulta).
   const { movimentos, carregando, erro: erroPeriodo } = useMovimentosDoPeriodo(dataReferencia, [mesAno]);
   const v = formatoCarga({ carregando, erro: erroPeriodo });
@@ -607,6 +609,21 @@ export function Conciliacao() {
         <p className="text-sm text-muted-foreground mt-1">Compare movimentos bancários com lançamentos internos{carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando o mês…</span>}</p>
       </div>
 
+      <div role="tablist" aria-label="Conciliação" className="flex gap-1 border-b">
+        {([['conciliar', 'Conciliar'], ['consultar', 'Consultar conciliação']] as const).map(([id, rotulo]) => (
+          <button key={id} type="button" role="tab" id={`aba-conciliacao-${id}`} aria-selected={aba === id} aria-controls={`painel-conciliacao-${id}`}
+            onClick={() => setAba(id)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${aba === id ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {aba === 'consultar' ? (
+        <div role="tabpanel" id="painel-conciliacao-consultar" aria-labelledby="aba-conciliacao-consultar">
+          <ConsultaConciliacao isAdmin={isAdmin} />
+        </div>
+      ) : (
+      <div role="tabpanel" id="painel-conciliacao-conciliar" aria-labelledby="aba-conciliacao-conciliar" className="space-y-6">
       {/* Resumo */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-amber-50 rounded-lg p-3 border border-amber-200 shadow-sm">
@@ -846,6 +863,8 @@ export function Conciliacao() {
             </>}
           </div>
         </div>
+      )}
+      </div>
       )}
     </div>
   );
