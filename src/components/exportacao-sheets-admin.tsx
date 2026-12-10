@@ -15,6 +15,7 @@ import { ROTULO_PENDENCIA, contarPendencias } from '@/lib/receitas-sisgp-sync';
 import { competenciaDoMes, nomePlanilha, NOMES_MESES, type MesRef } from '@/lib/exportacao-sheets';
 import type { ModoProgramacaoSisgp } from '@/lib/programacao-sisgp-run';
 import { EMPRESAS_SISGP_PADRAO, textoQuemLancou } from '@/lib/sisgp';
+import { textoMudancaSisgp } from '@/lib/sisgp-alteracoes';
 /** Rótulos das ações da Programação SISGP no histórico. */
 const ROTULO_ACAO_PROGRAMACAO: Record<string, string> = { criar: 'criar', atualizar: 'atualizar', cancelar: 'cancelar', vincular: 'vincular (Dinheiro)', pagar: 'pagar (tesouraria)', corrigir_baixa: 'corrigir baixa (sincronização)', desfazer_pagamento: 'desfazer pagamento', restaurar: 'restaurar', duplicado: 'possível duplicado', atualizar_descricao: 'descrição do SISGP' };
 import type { ResultadoExportacao } from '@/lib/exportacao-sheets-run';
@@ -528,7 +529,7 @@ function detalheProgramacao(h: ResultadoProgramacaoSisgp) {
       {(h.acoes ?? []).length > 0 && (
         <ul className="space-y-0.5" data-programacao-acoes>
           {h.acoes.map((a, j) => (
-            <li key={j}>{ROTULO_ACAO_PROGRAMACAO[a.acao] ?? a.acao} — {a.id} — {a.empresa || '—'} — {a.numeroTitulo || '—'} — {a.fornecedor || '—'} — {a.valor === null ? '—' : Number(a.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} — {a.vencimento || '—'}{textoQuemLancou(a) ? <span className="text-muted-foreground"> — {textoQuemLancou(a)}</span> : null}</li>
+            <li key={j}>{ROTULO_ACAO_PROGRAMACAO[a.acao] ?? a.acao} — {a.id} — {a.empresa || '—'} — {a.numeroTitulo || '—'} — {a.fornecedor || '—'} — {a.valor === null ? '—' : Number(a.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} — {a.vencimento || '—'}{textoQuemLancou(a) ? <span className="text-muted-foreground"> — {textoQuemLancou(a)}</span> : null}{a.aposValidacao ? <span className="text-amber-700"> — alterado após validação ({a.aposValidacao.situacao}): {textoMudancaSisgp(a.aposValidacao.campos)}</span> : null}</li>
           ))}
         </ul>
       )}

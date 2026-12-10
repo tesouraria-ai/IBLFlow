@@ -619,7 +619,9 @@ export type JaExistenteSisgp = {
 };
 export type PlanoProgramacao = {
   criar: ItemSisgp[];
-  atualizar: { id: string; item: ItemSisgp; versao: string; dadosAtuais: Record<string, any> }[];
+  /** `aposValidacao`: o lançamento estava válido ou selecionado e o SISGP mudou valor, vencimento ou descrição (fica
+   *  registrado em historicoAlteracoes; a situação não muda). */
+  atualizar: { id: string; item: ItemSisgp; versao: string; dadosAtuais: Record<string, any>; aposValidacao?: import('./sisgp-alteracoes').MudancaSisgpAposValidacao }[];
   cancelar: { id: string; numeroTitulo: string; motivo: string; versao: string; dadosAtuais: Record<string, any> }[];
   pagoNoSisgpEmAbertoNoApp: { id: string; numeroTitulo: string; empresa: string; valor: number }[];
   /** PAGO pela tesouraria no SISGP e em aberto no app: marca como pago (aguardando extrato), sem conciliar. */
@@ -750,6 +752,18 @@ export function dinheiroJaExiste(l: LinhaSisgp, pago: { dataPagamento: string; v
   if (!achado) return undefined;
   usados.add(String(achado.c.id));
   return achado.c;
+}
+
+/** Mudanças do SISGP num lançamento validado ou selecionado: valor, vencimento e descrição, só os que mudaram (antes e
+ *  depois). Undefined quando nada mudou. A situação do lançamento não entra aqui: ela é preservada. */
+export function mudancasAposValidacao(c: Record<string, any>, valorNovo: number, vencimentoNovo: string, descricaoNova: string):
+  import('./sisgp-alteracoes').MudancaSisgpAposValidacao | undefined {
+  const campos: import('./sisgp-alteracoes').MudancaSisgpAposValidacao['campos'] = {};
+  if (Number(c.valor) !== valorNovo) campos.valor = { de: Number(c.valor), para: valorNovo };
+  if (String(c.dataVencimento ?? '') !== vencimentoNovo) campos.dataVencimento = { de: String(c.dataVencimento ?? ''), para: vencimentoNovo };
+  if (descricaoMudou(c, descricaoNova)) campos.item = { de: String(c.item ?? ''), para: descricaoNova };
+  if (!Object.keys(campos).length) return undefined;
+  return { situacao: c.situacaoPagamento === 'selecionada' ? 'selecionada' : 'valida', campos };
 }
 
 /** Prévia da programação: o que criar, atualizar, cancelar e o que fica pendente. Não grava. */
@@ -949,7 +963,10 @@ export function planejarProgramacaoSisgp(linhas: LinhaSisgp[], ctxEntrada: Conte
     const valorSisgp = baixaNoPeriodo ? l.valorBaixa! : (l.valor !== null && l.valor > 0 ? l.valor : null);
     // O analista alterou o valor quando o valor do lançamento difere do que o SISGP gravou.
     const alterouValor = !!C && (sgAnt.valorGravado !== undefined ? Number(C.valor) !== Number(sgAnt.valorGravado) : tratado);
-    if (existente && tratado) {
+    // Válido ou selecionado para pagamento: o SISGP é a fonte. Valor, vencimento e descrição sobem como "atualizar"
+    // (registrados no histórico); plano, banco e a situação do lançamento ficam como estão.
+    const aprovado = !!existente && !!C && aprovadoParaPagamento(C);
+    if (existente && tratado && !aprovado) {
       if (alterouValor && valorSisgp !== null && valorSisgp !== Number(C!.valor)) {
         r.conferirNoApp++; pendencia(l, 'mudou no SISGP — conferir (valor; o analista já alterou o valor e não foi sobrescrito)'); continue;
       }
@@ -961,7 +978,8 @@ export function planejarProgramacaoSisgp(linhas: LinhaSisgp[], ctxEntrada: Conte
     // Valor: o do SISGP quando maior que zero (ou a baixa, no caixa); senão a estimativa. Se o analista alterou, fica o dele.
     const estim = valorSisgp === null ? estimarValor(l, ctx, linhas, id) : undefined;
     const valorGravado = valorSisgp ?? estim!.valor;
-    const analistaFicou = !!existente && tratado && alterouValor;
+    // Válido/selecionado sem valor no SISGP: fica o valor do lançamento (não entra a estimativa).
+    const analistaFicou = !!existente && (aprovado ? valorSisgp === null : tratado && alterouValor);
     const valorFinal = analistaFicou ? Number(C!.valor) : valorGravado;
     const estimado = !analistaFicou && valorSisgp === null;
     const valorAdefinir = valorFinal === 0;
@@ -971,7 +989,7 @@ export function planejarProgramacaoSisgp(linhas: LinhaSisgp[], ctxEntrada: Conte
     const filial = filialCadastro ?? (descricaoSisgp(l.emitente) || '');
     const filialConferir = !filialCadastro;
     let pl: SugestaoPlano; let bk: SugestaoBanco;
-    if (existente && tratado) {
+    if (existente && (tratado || aprovado)) {
       pl = { plano: String(C!.planoContas ?? ''), origem: (sgAnt.planoOrigem ?? 'escolhido pelo analista') as OrigemPlano, conferir: false,
         confianca: (sgAnt.confiancaSemValor ?? sgAnt.confianca ?? 'alta') as Confianca, motivo: sgAnt.motivoConfianca, historicoSugeria: sgAnt.historicoSugeria, evidencia: sgAnt.evidencia };
       bk = { banco: String(C!.banco ?? ''), origem: (sgAnt.bancoOrigem ?? 'escolhido pelo analista') as OrigemBanco };
@@ -1008,7 +1026,9 @@ export function planejarProgramacaoSisgp(linhas: LinhaSisgp[], ctxEntrada: Conte
     if (!pl.plano) pendencia(l, 'sem plano: escolha o plano');
 
     if (existente) {
-      const mudou = Number(C!.valor) !== valorFinal || String(C!.dataVencimento ?? '') !== l.vencimento
+      // Válido/selecionado: só valor, vencimento e descrição contam (o resto é do analista e fica).
+      const mudou = aprovado ? (Number(C!.valor) !== valorFinal || String(C!.dataVencimento ?? '') !== l.vencimento || descricaoMudou(C!, l.descricao))
+        : Number(C!.valor) !== valorFinal || String(C!.dataVencimento ?? '') !== l.vencimento
         || String(C!.planoContas ?? '') !== item.plano || String(C!.banco ?? '') !== item.banco || !!sgAnt.valorEstimado !== item.sisgp.valorEstimado
         || (!!pago && String(C!.dataPagamento ?? '') !== pago.dataPagamento);
       if (!mudou) {
@@ -1022,9 +1042,9 @@ export function planejarProgramacaoSisgp(linhas: LinhaSisgp[], ctxEntrada: Conte
         } else if (extrasMudaram) plano.extras.push({ id, versao: String(existente.updated_at ?? ''), dadosAtuais: existente.dados ?? existente, extras: item.sisgp.extras! });
         continue;
       }
-      if (aprovadoParaPagamento(C!)) { r.conferirNoApp++; pendencia(l, 'mudou no SISGP — conferir (lançamento selecionado ou válido para pagamento: não alterado)'); continue; }
       if (enviadoProtegido(C!)) { r.conferirNoApp++; pendencia(l, 'mudou no SISGP — conferir (lançamento enviado ao banco: não alterado)'); continue; }
-      plano.atualizar.push({ id, item, versao: String(existente.updated_at ?? ''), dadosAtuais: existente.dados ?? existente });
+      const aposValidacao = aprovado ? mudancasAposValidacao(C!, valorFinal, l.vencimento, l.descricao) : undefined;
+      plano.atualizar.push({ id, item, versao: String(existente.updated_at ?? ''), dadosAtuais: existente.dados ?? existente, ...(aposValidacao ? { aposValidacao } : {}) });
       r.atualizar++; contar(r, item);
       continue;
     }

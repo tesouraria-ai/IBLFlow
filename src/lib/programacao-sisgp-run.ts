@@ -33,6 +33,8 @@ export type AcaoProgramacaoSisgp = {
   id: string; empresa: string; numeroTitulo: string; fornecedor: string; valor: number | null; vencimento: string;
   /** Colunas extras do SISGP (quem lançou e o último movimento), quando existirem. */
   lancadoPor?: string; ultimoMovimentoPor?: string; ultimoMovimentoEm?: string;
+  /** Atualizar de lançamento validado ou selecionado: o que mudou (valor, vencimento, descrição; antes e depois). */
+  aposValidacao?: import('./sisgp-alteracoes').MudancaSisgpAposValidacao;
 };
 /** Configuração da programação: modo e o bloqueio da importação manual para analistas. */
 export type ConfigProgramacaoSisgp = { modo: ModoProgramacaoSisgp; bloquearManualAnalistas: boolean };
@@ -155,7 +157,7 @@ const acaoDeExistente = (acao: AcaoProgramacaoSisgp['acao'], d: { id: string; nu
 export function acoesDoPlano(plano: PlanoProgramacao): AcaoProgramacaoSisgp[] {
   return [
     ...plano.criar.map(i => acaoDe('criar', i)),
-    ...plano.atualizar.map(a => acaoDe('atualizar', a.item)),
+    ...plano.atualizar.map(a => ({ ...acaoDe('atualizar', a.item), ...(a.aposValidacao ? { aposValidacao: a.aposValidacao } : {}) })),
     ...plano.cancelar.map(c => ({ acao: 'cancelar' as const, id: c.id, empresa: String(c.dadosAtuais?.empresaNome ?? ''), numeroTitulo: c.numeroTitulo, fornecedor: String(c.dadosAtuais?.item ?? ''), valor: Number(c.dadosAtuais?.valor ?? 0) || null, vencimento: String(c.dadosAtuais?.dataVencimento ?? '') })),
     ...plano.pagosJaExistentes.map(v => acaoDe('vincular', v.item)),
     ...plano.pagar.map(g => acaoDeExistente('pagar', { id: g.id, numeroTitulo: g.numeroTitulo, dadosAtuais: g.dadosAtuais, valor: g.valorBaixa })),
