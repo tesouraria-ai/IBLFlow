@@ -18,6 +18,8 @@ export const HISTORICO_AGENDA = 20;
 export const POR_AGENDA = 'IXC (automático)';
 /** Acessos que a agenda considera. */
 export const ACESSOS_AGENDA: AcessoChave[] = ['ibl', 'mlnet'];
+/** Origem de cada execução: a agendada (registros antigos não trazem o campo) e o botão "Atualizar agora" (admin). */
+export const ORIGEM_MANUAL = 'manual (atualizar agora)';
 
 /** Status possíveis de uma execução (ou de uma tentativa que não executou nada). */
 export type StatusAgenda = 'ok' | 'desligada' | 'pausada' | 'sem_vinculo' | 'ja_rodando' | 'leitura_incompleta' | 'erro_ixc' | 'erro_gravacao';
@@ -66,6 +68,8 @@ export type RegistroExecucao = {
   pendencias: number; conflitos: number; informativas: number; erro: string | null;
   /** Recebimentos e tempos (ausentes nos registros anteriores à gravação automática de recebimentos). */
   receitas?: ReceitasExecucao | null; tempos?: TemposExecucao | null;
+  /** Origem (só nas execuções manuais: ORIGEM_MANUAL) e o usuário administrador que clicou (id). Ausentes na agendada. */
+  origem?: string; iniciadoPor?: string | null;
 };
 
 /** Data e hora de Brasília (UTC-3) no formato dd/mm hh:mm. */
@@ -82,12 +86,23 @@ export const dataHora = (iso: string) => {
 export function resumoExecucao(r: RegistroExecucao | null | undefined): string {
   if (!r) return 'Nenhuma sincronização automática ainda.';
   const quando = dataHora(r.inicio);
-  if (r.status !== 'ok') return `Última sincronização automática: ${quando} · ${TEXTO_STATUS[r.status]}`;
+  const rotulo = r.origem === ORIGEM_MANUAL ? 'Última sincronização (atualizar agora)' : 'Última sincronização automática';
+  if (r.status !== 'ok') return `${rotulo}: ${quando} · ${TEXTO_STATUS[r.status]}`;
   // só o que aconteceu (contagens zeradas não aparecem)
   const partes = [[r.criados, 'criado', 'criados'], [r.atualizados, 'atualizado', 'atualizados'], [r.pagos, 'pago', 'pagos'], [r.cancelados, 'cancelado', 'cancelados'], [r.pendencias, 'pendência', 'pendências']]
     .filter(([n]) => Number(n) > 0).map(([n, um, varios]) => `${n} ${Number(n) === 1 ? um : varios}`);
   const rec = r.receitas && r.receitas.status !== 'desligada' ? ` · recebimentos: ${r.receitas.status === 'ok' ? `${r.receitas.criados} criados, ${r.receitas.atualizados} atualizados, ${r.receitas.estornados} estornados, ${r.receitas.pendencias} pendências` : TEXTO_RECEITAS[r.receitas.status]}` : '';
-  return `Última sincronização automática: ${quando}${partes.length ? ` · ${partes.join(' · ')}` : ' · nada a gravar'}${rec}`;
+  return `${rotulo}: ${quando}${partes.length ?` · ${partes.join(' · ')}` : ' · nada a gravar'}${rec}`;
+}
+
+/** Resumo de uma execução "Atualizar agora" (o que foi gravado, ou o motivo de não ter gravado). */
+export function resumoAtualizacaoAgora(r: RegistroExecucao): string {
+  const quando = dataHora(r.inicio);
+  if (r.status !== 'ok') return `Atualização agora (${quando}): ${TEXTO_STATUS[r.status]}${r.erro ? ` · ${r.erro}` : ''}`;
+  const rec = r.receitas && r.receitas.status !== 'desligada'
+    ? ` · recebimentos: ${r.receitas.status === 'ok' ? `${r.receitas.criados} criados, ${r.receitas.atualizados} atualizados, ${r.receitas.estornados} estornados, ${r.receitas.pendencias} pendências` : TEXTO_RECEITAS[r.receitas.status]}`
+    : '';
+  return `Atualização agora (${quando}) gravada: ${r.criados} criados · ${r.atualizados} atualizados · ${r.pagos} pagos · ${r.cancelados} cancelados · ${r.pendencias} pendências · ${r.conflitos} conflitos${rec}`;
 }
 
 /** Rótulos dos estados dos recebimentos no histórico e no resumo. */

@@ -28,3 +28,12 @@ Horários do cron estão em **UTC**. Brasília = UTC−3 (sem horário de verão
   - Cobrança (`cobranca_execucao`): `em` em UTC.
 - O espelho que o painel usa para calcular a próxima execução está em `src/lib/painel-agenda.ts`. Ao mudar um job no banco, atualize este arquivo e o teste `espelho da agenda = cron.job do banco` em `src/test/painel-status.test.ts`.
 - Os arquivos `sql/*_pg_cron_PREVIA.sql` são de quando os jobs foram criados e usam nomes antigos (ex.: `ixc-agenda-mes-ibl`). Os nomes válidos hoje são os da tabela acima.
+
+## Execução manual: "Atualizar agora" (IXC)
+
+- Não é um job do pg_cron: é um botão do admin em Configurações → IXC (linha "Atualizar agora · IBL / NET PARA", "Atualizar agora · ML NET" e as versões "modo mês"), que roda a mesma rotina da sincronização automática (`executarSincronizacaoAutomatica`), sem a etapa de simulação.
+- Respeita os interruptores de despesas e de recebimentos em dinheiro, a pausa do acesso e a data de início dos recebimentos por empresa. Sem nenhum interruptor ligado, não roda.
+- Usa a mesma trava do acesso (`ixc_trava`). Com a trava ocupada, a tela mostra "Já existe uma sincronização em andamento" com a hora de início. Trava esquecida há mais de 15 min é substituída.
+- Roda em segundo plano no servidor. A tela consulta o histórico a cada 5 s, por no máximo 10 min, e mostra o resumo do registro.
+- O registro em `catalogos` (tipo `ixc_sync_execucao`) traz `origem: "manual (atualizar agora)"` e `iniciadoPor` (id do admin). Registros da agendada não têm `origem`.
+- Não muda o painel de agendamentos (`src/lib/painel-agenda.ts`) nem os jobs acima.

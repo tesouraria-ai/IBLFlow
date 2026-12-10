@@ -47,19 +47,37 @@ async function exigirAdmin(context: { supabase: Db; userId: string }) {
 
 /** Trava do acesso (linha de id fixo em catalogos): a segunda sincronização simultânea é recusada. Trava esquecida
  *  há mais de 15 min é descartada. */
-export async function comTrava<T>(db: Db, acesso: AcessoChave, fn: () => Promise<T>, agora = () => Date.now()): Promise<T> {
-  const criar = () => db.from('catalogos').insert({ id: idTrava(acesso), tipo: 'ixc_trava', posicao: 0, dados: { acesso, inicio: new Date(agora()).toISOString() } });
+export const MENSAGEM_TRAVA_OCUPADA = 'Já existe uma sincronização deste acesso em andamento. Aguarde e tente de novo.';
+
+/** Início (ISO) da trava do acesso, se houver uma trava gravada. Mostra desde quando a sincronização está em andamento. */
+export async function lerInicioTrava(db: Db, acesso: AcessoChave): Promise<string | null> {
+  const { data } = await db.from('catalogos').select('dados').eq('id', idTrava(acesso)).maybeSingle();
+  const inicio = String(data?.dados?.inicio ?? '');
+  return Number.isFinite(Date.parse(inicio)) ? inicio : null;
+}
+
+/** Adquire a trava do acesso e devolve a função que a libera. Trava ocupada e válida: lança MENSAGEM_TRAVA_OCUPADA.
+ *  Trava esquecida há mais de 15 min é descartada. `extra` vai junto no registro da trava (ex.: quem iniciou). */
+export async function adquirirTrava(db: Db, acesso: AcessoChave, agora = () => Date.now(), extra: Record<string, unknown> = {}): Promise<() => Promise<void>> {
+  const criar = () => db.from('catalogos').insert({ id: idTrava(acesso), tipo: 'ixc_trava', posicao: 0, dados: { acesso, ...extra, inicio: new Date(agora()).toISOString() } });
   let { error } = await criar();
   if (error) {
     const { data } = await db.from('catalogos').select('dados').eq('id', idTrava(acesso)).maybeSingle();
     const inicio = Date.parse(String(data?.dados?.inicio ?? ''));
-    if (!Number.isFinite(inicio) || agora() - inicio < TRAVA_VALIDADE_MS) throw new Error('Já existe uma sincronização deste acesso em andamento. Aguarde e tente de novo.');
+    if (!Number.isFinite(inicio) || agora() - inicio < TRAVA_VALIDADE_MS) throw new Error(MENSAGEM_TRAVA_OCUPADA);
     await db.from('catalogos').delete().eq('id', idTrava(acesso));
     ({ error } = await criar());
-    if (error) throw new Error('Já existe uma sincronização deste acesso em andamento. Aguarde e tente de novo.');
+    if (error) throw new Error(MENSAGEM_TRAVA_OCUPADA);
   }
+  return async () => { await db.from('catalogos').delete().eq('id', idTrava(acesso)); };
+}
+
+/** Trava do acesso (linha de id fixo em catalogos): a segunda sincronização simultânea é recusada. Trava esquecida
+ *  há mais de 15 min é descartada. */
+export async function comTrava<T>(db: Db, acesso: AcessoChave, fn: () => Promise<T>, agora = () => Date.now()): Promise<T> {
+  const liberar = await adquirirTrava(db, acesso, agora);
   try { return await fn(); }
-  finally { await db.from('catalogos').delete().eq('id', idTrava(acesso)); }
+  finally { await liberar(); }
 }
 
 /** Todas as páginas de uma consulta de movimentos. */

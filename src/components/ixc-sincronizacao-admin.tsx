@@ -8,12 +8,12 @@ import { ligarExtratoIxc, manterCopiaIxc, ignorarCopiaIxc, resolverCopiaIxc, sim
 import { abasPlanosIxc, lerPlanilhaPlanos, ROTULO_ACAO_PREVIA, ROTULO_ACESSO, textoConfianca, type ItemPreviaPlano, type LinhaImportada } from '@/lib/ixc-planos-planilha';
 import { gerarXlsxFormatadoAbas } from '@/lib/xlsx-writer';
 import { lerXlsx } from '@/lib/xlsx-parser';
-import { candidatosManuais, csvPagasNoAppAbertasNoIxc, GRAVACAO_IXC, type PagaNoAppAbertaNoIxc, MENSAGEM_MODO_TESTE, MENSAGEM_RECEITAS_TESTE, MESES_HORIZONTE, MESES_HORIZONTE_MAX, MESES_HORIZONTE_MIN, type AcessoChave, type DeParaPlano, type Detalhe, type LinhaPlanoIxc, type PlanoSincronizacao, type TravasGravacao, type Vinculo } from '@/lib/ixc-sincronizacao';
+import { candidatosManuais, csvPagasNoAppAbertasNoIxc, GRAVACAO_IXC, type PagaNoAppAbertaNoIxc, MENSAGEM_MODO_TESTE, MENSAGEM_RECEITAS_TESTE, MESES_HORIZONTE, MESES_HORIZONTE_MAX, MESES_HORIZONTE_MIN, type AcessoChave, type DeParaPlano, type Detalhe, type LinhaPlanoIxc, type ModoLeitura, type PlanoSincronizacao, type TravasGravacao, type Vinculo } from '@/lib/ixc-sincronizacao';
 import { CampoClassificacaoPlano } from '@/components/campo-classificacao-plano';
 import { CLASSIFICAR_PELA_DESCRICAO, MOTIVO_DESPESA_PADRAO, MOTIVO_FICHA_SOCIO_CONFIRMAR, type LinhaContaIxc } from '@/lib/ixc-sincronizacao';
 import { SOCIOS, socioIndicado } from '@/lib/socios';
-import { lerAgendaIxc, salvarAgendaIxc, salvarAgendaReceitasIxc } from '@/lib/ixc-agenda.functions';
-import { dataHora, pendenciasDaUltima, resumoExecucao, TEXTO_RECEITAS, type RegistroExecucao } from '@/lib/ixc-agenda';
+import { atualizarAgoraIxc, lerAgendaIxc, salvarAgendaIxc, salvarAgendaReceitasIxc } from '@/lib/ixc-agenda.functions';
+import { dataHora, ORIGEM_MANUAL, pendenciasDaUltima, resumoAtualizacaoAgora, resumoExecucao, TEXTO_RECEITAS, type RegistroExecucao } from '@/lib/ixc-agenda';
 import { gravarDeParaContasIxc, previaDeParaContasIxc, salvarDecisaoFichaIxc, salvarEscolhaTituloIxc, salvarExclusoesReceitaIxc, salvarRegraReceitaIxc, salvarInicioReceitasIxc } from '@/lib/ixc-sincronizacao.functions';
 import { EMPRESAS_RECEITAS_IXC, AVISO_DINHEIRO_IXC } from '@/lib/ixc-receitas-inicio';
 import { abasContasIxc, lerPlanilhaContas, type ItemPreviaConta, type LinhaContaImportada } from '@/lib/ixc-contas-planilha';
@@ -29,6 +29,9 @@ const textoDePara = (dp: { classificacao: string; planoContas: string; pelaDescr
 const mesAno = (m: string) => (m.length === 7 ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : m);
 /** Linhas da tabela de planos mostradas antes do "Mostrar todos". */
 export const PLANOS_VISIVEIS = 30;
+/** "Atualizar agora": a tela consulta o histórico a cada 5 s, por no máximo 10 min. */
+const INTERVALO_ACOMPANHAMENTO_MS = 5_000;
+const PRAZO_ACOMPANHAMENTO_MS = 10 * 60_000;
 
 /** Planos do IXC nos títulos (id_conta): quantidade, exemplo, nome no IXC (quando o planejamento_analitico é lido) e o
  *  de-para editável (campo único Classificação · Plano, só planos de despesa). Sem de-para: o título vira pendência. */
@@ -504,10 +507,11 @@ function AgendaIxc() {
             <details>
               <summary className="cursor-pointer">Histórico (últimas {a.historico.length})</summary>
               <table className="w-full mt-1" aria-label={`Histórico da sincronização automática ${ROTULO_ACESSO[a.acesso]}`}>
-                <thead><tr className="text-left text-muted-foreground"><th className="pr-2">Início</th><th className="pr-2">Modo</th><th className="pr-2">Período lido</th><th className="pr-2 text-right">Lidos</th><th className="pr-2">Status</th><th className="pr-2 text-right">Criados</th><th className="pr-2 text-right">Atualizados</th><th className="pr-2 text-right">Pagos</th><th className="pr-2 text-right">Cancelados</th><th className="pr-2 text-right">Pendências</th><th className="pr-2">Recebimentos</th><th className="pr-2">Tempo</th></tr></thead>
+                <thead><tr className="text-left text-muted-foreground"><th className="pr-2">Início</th><th className="pr-2">Origem</th><th className="pr-2">Modo</th><th className="pr-2">Período lido</th><th className="pr-2 text-right">Lidos</th><th className="pr-2">Status</th><th className="pr-2 text-right">Criados</th><th className="pr-2 text-right">Atualizados</th><th className="pr-2 text-right">Pagos</th><th className="pr-2 text-right">Cancelados</th><th className="pr-2 text-right">Pendências</th><th className="pr-2">Recebimentos</th><th className="pr-2">Tempo</th></tr></thead>
                 <tbody>{a.historico.map((h, i) => (
                   <tr key={`${h.inicio}-${i}`} className="border-t" data-historico-linha>
                     <td className="pr-2">{dataHora(h.inicio)}</td>
+                    <td className="pr-2" data-origem>{h.origem === ORIGEM_MANUAL ? 'atualizar agora' : 'automática'}</td>
                     <td className="pr-2" data-modo>{h.modo === 'mes' ? 'mês' : h.modo === 'completa' ? 'completa' : '—'}</td>
                     <td className="pr-2" data-periodo>{h.periodo ? `${dataBr(h.periodo.inicio)} a ${h.periodo.fim ? dataBr(h.periodo.fim) : 'hoje'}` : '—'}</td>
                     <td className="pr-2 text-right font-mono" data-lidos>{h.lidos ?? 0}</td>
@@ -576,7 +580,43 @@ export function IxcSincronizacaoAdmin({ isAdmin, gravacao = GRAVACAO_IXC }: { is
   const [resultado, setResultado] = useState<string | null>(null);
   // Planos de cada acesso já simulado (para exportar um acesso ou os dois juntos).
   const [planosPorAcesso, setPlanosPorAcesso] = useState<Partial<Record<AcessoChave, LinhaPlanoIxc[]>>>({});
+  // "Atualizar agora": roda no servidor (sem prévia); a tela só acompanha o registro no histórico.
+  const atualizarAgora = useServerFn(atualizarAgoraIxc);
+  const lerAgenda = useServerFn(lerAgendaIxc);
+  const [atualizando, setAtualizando] = useState<{ acesso: AcessoChave; modo: ModoLeitura } | null>(null);
+  const [ultimaAtualizacao, setUltimaAtualizacao] = useState<{ acesso: AcessoChave; registro: RegistroExecucao | null } | null>(null);
+  const montado = useRef(true);
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   if (!isAdmin) return null;
+
+  /** Consulta o histórico a cada 5 s, por no máximo 10 min, até aparecer o registro desta execução (origem manual, a
+   *  partir do início). Se a tela fechar, para. Não repete a execução: só lê. */
+  const acompanharAtualizacao = async (acesso: AcessoChave, iniciadoEm: string): Promise<RegistroExecucao | null> => {
+    const limite = Date.now() + PRAZO_ACOMPANHAMENTO_MS;
+    while (montado.current && Date.now() < limite) {
+      await new Promise(resolver => setTimeout(resolver, INTERVALO_ACOMPANHAMENTO_MS));
+      if (!montado.current) break;
+      try {
+        const r = await lerAgenda({ data: {} });
+        const achado = ((r?.acessos ?? []) as AcessoAgenda[]).find(x => x.acesso === acesso)?.historico.find(h => h.origem === ORIGEM_MANUAL && h.inicio >= iniciadoEm);
+        if (achado) return achado;
+      } catch { /* uma leitura que falha não encerra o acompanhamento: tenta de novo até o prazo */ }
+    }
+    return null;
+  };
+  const atualizarAgoraAcesso = async (acesso: AcessoChave, modo: ModoLeitura) => {
+    if (!window.confirm('Sincronizar agora com o IXC? Vai gravar criações, atualizações, pagamentos e cancelamentos, igual à sincronização automática.')) return;
+    setUltimaAtualizacao(null); setAtualizando({ acesso, modo });
+    try {
+      const r = await atualizarAgora({ data: { acesso, modo } });
+      if (r.status === 'ja_rodando') { toast.error(`Já existe uma sincronização em andamento${r.desde ? ` desde ${dataHora(r.desde)}` : ''}. Aguarde e tente de novo.`); return; }
+      if (r.status === 'desligada') { toast.error('A sincronização automática deste acesso está desligada: ligue o interruptor para atualizar agora.'); return; }
+      if (r.status !== 'iniciada') { toast.error('Este acesso está pausado: retome a sincronização para atualizar agora.'); return; }
+      const registro = await acompanharAtualizacao(acesso, r.iniciadoEm);
+      setUltimaAtualizacao({ acesso, registro });
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível atualizar agora.'); }
+    finally { setAtualizando(null); }
+  };
 
   const executarSimulacao = async (a: AcessoChave) => {
     setAcesso(a); setPlano(null); setResultado(null); setOcupado('simular');
@@ -732,6 +772,7 @@ export function IxcSincronizacaoAdmin({ isAdmin, gravacao = GRAVACAO_IXC }: { is
       <p className="text-xs text-muted-foreground">
         Despesas (contas a pagar) com vencimento a partir de 01/11/2026 e até {horizonteMeses} {horizonteMeses === 1 ? 'mês' : 'meses'} depois da sincronização, e recebimentos em dinheiro a partir de 01/11/2026.
         Primeiro a simulação (não grava nada); a gravação só acontece depois da sua confirmação. Na primeira vez de cada acesso, confira o vínculo com os lançamentos que já existem.
+        "Atualizar agora" grava direto, sem simulação nem prévia, com a mesma regra da sincronização automática (confirmação simples antes; respeita os interruptores e a pausa). Só roda se não houver outra sincronização do acesso em andamento.
       </p>
       <AgendaIxc />
       <div className="space-y-2 text-xs" data-inicio-receitas>
@@ -763,7 +804,20 @@ export function IxcSincronizacaoAdmin({ isAdmin, gravacao = GRAVACAO_IXC }: { is
         <li data-trava="despesas">Despesas (contas a pagar): <strong>{gravacao.despesas ? 'gravam depois da sua confirmação' : 'só simulação, não são gravadas'}</strong></li>
         <li data-trava="receitas">Receitas (recebimentos em dinheiro): <strong>{gravacao.receitas ? 'gravam depois da sua confirmação' : 'só simulação, não são gravadas'}</strong></li>
       </ul>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-atualizar-agora-linha>
+        {ACESSOS.map(([a, nome]) => (
+          <button key={`agora-${a}`} type="button" onClick={() => void atualizarAgoraAcesso(a, 'completa')} disabled={!!ocupado || !!atualizando} className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm flex items-center gap-1.5 disabled:opacity-50" data-atualizar-agora={a}>
+            {atualizando?.acesso === a && atualizando.modo === 'completa' ? <><Loader2 className="w-4 h-4 animate-spin" /> Sincronizando...</> : <>Atualizar agora · {nome}</>}
+          </button>
+        ))}
+        {ACESSOS.map(([a, nome]) => (
+          <button key={`agora-mes-${a}`} type="button" onClick={() => void atualizarAgoraAcesso(a, 'mes')} disabled={!!ocupado || !!atualizando} className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm flex items-center gap-1.5 disabled:opacity-50" data-atualizar-agora-mes={a}>
+            {atualizando?.acesso === a && atualizando.modo === 'mes' ? <><Loader2 className="w-4 h-4 animate-spin" /> Sincronizando...</> : <>Atualizar agora · modo mês · {nome}</>}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2 text-xs text-muted-foreground" data-simular-linha>
+        <span className="self-center">Só simular (não grava):</span>
         {ACESSOS.map(([a, nome]) => (
           <button key={a} type="button" onClick={() => executarSimulacao(a)} disabled={!!ocupado} className="px-3 py-2 rounded-lg border text-sm flex items-center gap-1.5 hover:bg-muted disabled:opacity-50" aria-label={`Simular IXC ${nome}`}>
             {ocupado === 'simular' && acesso === a ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />} Simular · {nome}
@@ -775,6 +829,17 @@ export function IxcSincronizacaoAdmin({ isAdmin, gravacao = GRAVACAO_IXC }: { is
           </button>
         ))}
       </div>
+      {atualizando && <p className="text-xs text-muted-foreground" role="status" data-atualizando>Sincronizando... roda no servidor: pode fechar esta tela, o resultado fica no histórico.</p>}
+      {ultimaAtualizacao && (
+        <div className="text-xs border rounded-lg p-3 space-y-1" data-resultado-agora={ultimaAtualizacao.acesso}>
+          <p role="status">{ultimaAtualizacao.registro
+            ? resumoAtualizacaoAgora(ultimaAtualizacao.registro)
+            : 'A sincronização segue no servidor e ainda não terminou. Veja o histórico daqui a alguns minutos.'}</p>
+          <button type="button" onClick={() => void executarSimulacao(ultimaAtualizacao.acesso)} disabled={!!ocupado || !!atualizando} className="px-2 py-1 rounded border disabled:opacity-50" data-ver-pendencias>
+            Ver pendências e conflitos (simulação, sem gravar)
+          </button>
+        </div>
+      )}
       {leituraMes && (
         <div className="text-xs border rounded-lg p-3 space-y-1" data-leitura-mes={leituraMes.acesso}>
           <p className="font-medium">Modo mês · {ROTULO_ACESSO[leituraMes.acesso]} (só simulação, nada foi gravado)</p>
