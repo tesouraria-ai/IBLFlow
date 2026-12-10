@@ -8,6 +8,8 @@ import { RejeitarDialog } from '@/components/rejeitar-dialog';
 import { alteracoesDaRejeicao, desfazerRejeicao, podeRejeitarEmLote, rejeitarEmBlocos, separarParaRejeicao } from '@/lib/rejeicao';
 import { useStore } from '@/lib/store';
 import { HistoricoLancamento } from '@/components/historico-lancamento';
+import { DesfazerConciliacao } from '@/components/desfazer-conciliacao';
+import { temConciliacaoParaDesfazer } from '@/lib/conciliacao-regras';
 import { useMovimentosDoPeriodo } from '@/hooks/use-periodo';
 import { formatCurrency, formatDate, movimentoPertenceEmpresa, competenciaDe, formatCompetencia, sentidoNaEdicao } from '@/lib/utils';
 import { NovoLancamentoDialog } from './novo-lancamento-dialog';
@@ -559,6 +561,7 @@ export function Receitas() {
                             : m?.status !== 'conciliado' && !receitaCancelada(m) && <button type="button" onClick={() => setRejeitandoId(String(m.id))} className="p-1 hover:bg-red-50 rounded text-red-700" title="Rejeitar" aria-label={`Rejeitar ${m?.item ?? m.id}`} data-rejeitar={m.id}><Ban className="w-4 h-4" /></button>}
                           <ExcluirLancamento lancamento={m} isAdmin={isAdmin} />
                           <HistoricoLancamento id={String(m.id)} titulo={m.item} lote={m.lote} lancamento={m} />
+                          {isAdmin && temConciliacaoParaDesfazer(m as any) && <DesfazerConciliacao id={String(m.id)} isAdmin={isAdmin} />}
                         </div>
                       )}
                     </td>

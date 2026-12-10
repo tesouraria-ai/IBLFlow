@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { nomeParaRegistro } from '@/lib/aprovacoes';
 import { aplicarConciliacaoAutomatica, contasDoCadastroDb, ehConciliacaoAuto } from '@/lib/conciliacao-automatica';
 import { foraDaConciliacao } from '@/lib/conta-conciliacao';
-import { desfazerConciliacao, MSG_SOMENTE_ADMIN_DESFAZER, type PlanoDesfazerConciliacao } from '@/lib/conciliacao-regras';
+import { desfazerConciliacao, ehLinhaDiretaConciliada, MSG_SOMENTE_ADMIN_DESFAZER, type PlanoDesfazerConciliacao } from '@/lib/conciliacao-regras';
 import type { Movimento } from '@/lib/types';
 
 // "Desfazer conciliação" (só administrador). O cliente manda só o id de um lançamento conciliado; o servidor confere o
@@ -29,17 +29,23 @@ async function lerGrupo(db: any, id: string): Promise<{ plano: PlanoDesfazerConc
   if (error) throw new Error('Não foi possível ler o lançamento.');
   if (!anterior) throw new Error('Este lançamento não existe mais (excluído por outra pessoa?).');
   const codigo = String((anterior.dados as any)?.conciliadoCom ?? '');
-  if (!codigo) throw new Error('Este lançamento não está conciliado.');
-  const consultas = [
-    db.from('movimentos').select('id, dados, updated_at').eq('dados->>conciliadoCom', codigo),
-    db.from('movimentos').select('id, dados, updated_at').eq('dados->>vinculadoA', id),
-    db.from('movimentos').select('id, dados, updated_at').eq('id', codigo),
-  ];
-  const respostas = await Promise.all(consultas);
   const linhas = new Map<string, Linha>([[String(anterior.id), { id: String(anterior.id), dados: anterior.dados as any, updated_at: anterior.updated_at }]]);
-  for (const r of respostas) {
-    if (r.error) throw new Error('Não foi possível ler a conciliação.');
-    for (const l of r.data ?? []) linhas.set(String(l.id), { id: String(l.id), dados: l.dados as any, updated_at: l.updated_at });
+  if (codigo) {
+    const consultas = [
+      db.from('movimentos').select('id, dados, updated_at').eq('dados->>conciliadoCom', codigo),
+      db.from('movimentos').select('id, dados, updated_at').eq('dados->>vinculadoA', id),
+      db.from('movimentos').select('id, dados, updated_at').eq('id', codigo),
+    ];
+    const respostas = await Promise.all(consultas);
+    for (const r of respostas) {
+      if (r.error) throw new Error('Não foi possível ler a conciliação.');
+      for (const l of r.data ?? []) linhas.set(String(l.id), { id: String(l.id), dados: l.dados as any, updated_at: l.updated_at });
+    }
+  } else if (ehLinhaDiretaConciliada(anterior.dados as any)) {
+    // Linha conciliada direto não tem grupo. Se algum lançamento aponta para ela, não é direta: não desfaz por aqui.
+    const { data: apontam, error: erroApontam } = await db.from('movimentos').select('id').eq('dados->>conciliadoCom', id);
+    if (erroApontam) throw new Error('Não foi possível ler a conciliação.');
+    if (apontam?.length) throw new Error('Esta linha tem lançamento ligado a ela: desfaça a conciliação pelo lançamento.');
   }
   const todos = [...linhas.values()].map(l => ({ ...l.dados, id: l.id }));
   const plano = desfazerConciliacao(todos.find(m => String(m.id) === id), todos);
@@ -104,7 +110,7 @@ export async function confirmarDesfazerParaUsuario(db: any, userId: string, emai
   for (const p of prontos) {
     const d = porId.get(p.id);
     const valorOk = p.campos.valor === undefined || Math.abs(Number(d?.valor) - Number(p.campos.valor)) < 0.005;
-    if (!d || d.status !== 'pendente' || d.conciliadoCom || d.conciliadoPor || d.vinculadoA || !valorOk) {
+    if (!d || d.status !== 'pendente' || d.conciliadoCom || d.conciliadoPor || d.vinculadoA || d.mescladoEm || !valorOk) {
       throw new Error(`A gravação de «${p.descricao}» não confere ao reler. Atualize a tela e confira antes de repetir.`);
     }
   }
