@@ -1,8 +1,11 @@
 // ConciliaFlow - Types
 export interface Empresa {
   id: number;
+  /** Apelido: chave do sistema (importações, exportação, fechamento, grupos de acesso). Não muda. */
   nome: string;
   cnpj: string;
+  /** Nome completo (razão social). Opcional: sem ele, usa-se o apelido (ver razaoSocialDaEmpresa). */
+  razaoSocial?: string;
 }
 
 export interface ContaBancaria {

@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { limparCacheSaldoConta } from './saldo-conta';
 import { acompanharFichaSocio, tocaFichaSocio } from './ficha-credito-cliente';
 import { importarDadosIniciais } from './admin.functions';
+import { definirCadastroEmpresas } from './empresas-cadastro';
 import { toast } from 'sonner';
 import { detectarFilial } from './classificador';
 import { dataDeReferencia, type DataReferencia } from './calendar-utils';
@@ -597,8 +598,10 @@ export const useStore = create<AppState>((set, get) => ({
       }, {}));
       const bancos = deduplicarBancos(enriquecerBancos(bancosRows.map(r => ({ ...r.dados, id: r.id }))));
       const atividades = atvRows.map(r => r.dados).reverse() as Atividade[];
+      const empresasCadastradas = doTipo('empresas');
+      definirCadastroEmpresas(empresasCadastradas); // cache de razaoSocialDaEmpresa (só lê razaoSocial; o nome não muda)
       set({
-        empresas: doTipo('empresas'),
+        empresas: empresasCadastradas,
         bancos,
         planoDespesas: corrigirPlanos([...doTipo('plano_despesas'), ...planosPersonalizados()]),
         tiposDespesaLembrados: escolhasDoCatalogo(catalogos.filter(c => c.tipo === TIPO_CATALOGO_TIPO_DESPESA)),

@@ -26,6 +26,7 @@ import { ExportacaoSheetsAdmin } from '@/components/exportacao-sheets-admin';
 import { AlertaPlanilhaSisgp } from '@/components/alerta-planilha-sisgp';
 import { CobrancaCadastroAdmin } from '@/components/cobranca-cadastro-admin';
 import { FichaCabecalhoAdmin } from '@/components/ficha-cabecalho-admin';
+import { EmpresasAdmin } from '@/components/empresas-admin';
 import { CampoReais } from '@/components/campo-reais';
 import { MSG_VALOR_INVALIDO, validarValor } from '@/lib/valor-reais';
 
@@ -61,6 +62,9 @@ export function Configuracoes() {
     <MenuRecolhivel titulo="Cadastros: contas bancárias, filiais e plano de contas" descricao="Saldos iniciais e filiais das contas; filiais por grupo; cadastro e revisão dos planos de contas." chave={`cf-config-cadastros-aberto:${email ?? 'anonimo'}`}>
       {/* Só existe (e só calcula) enquanto o menu está aberto. */}
       <SecoesCadastro isAdmin={isAdmin} />
+    </MenuRecolhivel>
+    <MenuRecolhivel titulo="Empresas" descricao="Razão social (nome completo) e CNPJ de cada empresa. O apelido, usado pelo sistema, não muda aqui." chave={`cf-config-empresas-aberto:${email ?? 'anonimo'}`}>
+      <EmpresasAdmin isAdmin={isAdmin} />
     </MenuRecolhivel>
     <MenuRecolhivel titulo="Tipos de receita" descricao="Tipos do Resumo por tipo (Receitas): nome, ordem e regra de identificação." chave={`cf-config-tipos-receita-aberto:${email ?? 'anonimo'}`}>
       <TiposReceitaAdmin isAdmin={isAdmin} />
