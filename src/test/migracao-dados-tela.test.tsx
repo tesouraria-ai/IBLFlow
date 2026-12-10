@@ -18,7 +18,7 @@ import { MigracaoDadosSecao } from '@/components/migracao-dados-admin';
 const resumoPadrao = {
   tabelas: [
     { tabela: 'bancos', copiavel: true, origem: 3, local: 0, diferenca: 3 },
-    { tabela: 'saldos_grupos', copiavel: false, origem: 10, local: 0, diferenca: 10 },
+    { tabela: 'saldos_grupos', copiavel: true, origem: 10, local: 0, diferenca: 10 },
   ],
 };
 
@@ -54,11 +54,10 @@ describe('seção Migração de dados (temporária)', () => {
     expect(within(linha).getByRole('button', { name: 'Copiar' })).toBeTruthy();
   });
 
-  it('tabela sem chave aparece sem botão de cópia', async () => {
+  it('saldos_grupos (chave de 8 colunas) tem botão de cópia', async () => {
     const r = await abrir();
     const linha = (await r.findByText('saldos_grupos')).closest('tr') as HTMLElement;
-    expect(within(linha).queryByRole('button', { name: 'Copiar' })).toBeNull();
-    expect(within(linha).getByText('sem chave: não copiada')).toBeTruthy();
+    expect(within(linha).getByRole('button', { name: 'Copiar' })).toBeTruthy();
   });
 
   it('Copiar faz o laço de lotes pelo cursor até acabar', async () => {

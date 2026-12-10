@@ -4,25 +4,30 @@
 // Sem import de código de servidor: a tela importa este módulo sem arrastar o middleware para o navegador.
 
 export const LIMITE_LOTE = 500;
+/** Máximo que a origem aceita por página (a rota de exportação reduz qualquer valor acima disso). */
+export const LIMITE_MAXIMO_ORIGEM = 1000;
 export const CABECALHO_TOKEN = 'x-migracao-token';
 export const CAMINHO_EXPORT = '/api/public/migracao-export';
 const TIMEOUT_ORIGEM_MS = 60_000;
 
-/** Tabela copiada. `chave`: colunas da chave primária usadas no UPSERT; null = sem chave definida (não é copiada). */
-export type TabelaMigracao = { nome: string; chave: string[] | null };
+/** Tabela copiada. `chave`: colunas da chave primária (uma ou mais) usadas no UPSERT. `filtroCatalogos`: a origem
+ *  exporta só os tipos do app (sem 'empresas', '*_execucao', '*_backup'); a contagem local usa o mesmo critério. */
+export type TabelaMigracao = { nome: string; chave: string[]; filtroCatalogos?: boolean };
 
 /** Ordem de carga: tabelas referenciadas antes das que apontam para elas (FKs conhecidas: fichas_socios → fichas_*;
- *  movimentos → aprovacoes_pagamento). Demais sem FK no repositório; ficam perto de seus pares. auditoria por último. */
+ *  movimentos → aprovacoes_pagamento). Demais sem FK no repositório; ficam perto de seus pares. auditoria por último.
+ *  Chaves confirmadas no banco: feriados (data, nome); meses_fechados (competencia); fichas_ajustes_mes (ficha_id, competencia);
+ *  saldos_grupos (8 colunas); as demais, id. */
 export const TABELAS_MIGRACAO: readonly TabelaMigracao[] = [
   { nome: 'bancos', chave: ['id'] },
-  { nome: 'catalogos', chave: ['id'] },
+  { nome: 'catalogos', chave: ['id'], filtroCatalogos: true },
   { nome: 'configuracao_menu', chave: ['id'] },
-  { nome: 'feriados', chave: ['data'] },                 // chave suposta: sem id na tipagem
+  { nome: 'feriados', chave: ['data', 'nome'] },
   { nome: 'grupos_acesso', chave: ['id'] },
-  { nome: 'meses_fechados', chave: ['competencia'] },    // chave suposta
+  { nome: 'meses_fechados', chave: ['competencia'] },
   { nome: 'tipos_receita', chave: ['id'] },
   { nome: 'fichas_socios', chave: ['id'] },
-  { nome: 'fichas_ajustes_mes', chave: ['ficha_id', 'competencia'] }, // chave suposta
+  { nome: 'fichas_ajustes_mes', chave: ['ficha_id', 'competencia'] },
   { nome: 'fichas_fechamentos', chave: ['id'] },
   { nome: 'fichas_lancamentos', chave: ['id'] },
   { nome: 'fichas_saldo_inicial', chave: ['id'] },
@@ -32,11 +37,16 @@ export const TABELAS_MIGRACAO: readonly TabelaMigracao[] = [
   { nome: 'fechamento_resumo_linhas', chave: ['id'] },
   { nome: 'orcamento_mensal', chave: ['id'] },
   { nome: 'receitas_outras_mensal', chave: ['id'] },
-  { nome: 'saldos_grupos', chave: null },                // sem id nem chave identificada: não copiada
   { nome: 'movimentos', chave: ['id'] },
+  { nome: 'saldos_grupos', chave: ['banco', 'empresa_nome', 'filial', 'data_pagamento', 'data_lancamento', 'conciliado', 'conta_no_saldo', 'pago'] },
   { nome: 'aprovacoes_pagamento', chave: ['id'] },
   { nome: 'auditoria', chave: ['id'] },
 ];
+
+/** Mesmo critério de catalogos da origem: sem o cadastro de empresas nem os históricos de execução e de backup. */
+export function aplicarFiltroCatalogos(q: any): any {
+  return q.neq('tipo', 'empresas').not('tipo', 'match', '(_execucao|_backup)$');
+}
 
 export type ConfigMigracao = { ativa: boolean; token: string; origemUrl: string };
 export type ContextoMigracao = { supabase: any; userId: string };
@@ -64,11 +74,12 @@ export function tabelaPermitida(nome: string): TabelaMigracao {
   return tab;
 }
 
+/** URL da página. O cursor segue exatamente como veio da origem (não é interpretado). Limite acima de 1000 é reduzido. */
 export function urlExport(origemUrl: string, tabela: string, limite: number, cursor?: string | null): string {
   if (!/^https:\/\//i.test(origemUrl)) throw new Error('MIGRACAO_ORIGEM_URL precisa ser um endereço https.');
   const url = new URL(CAMINHO_EXPORT, origemUrl);
   url.searchParams.set('tabela', tabela);
-  url.searchParams.set('limite', String(limite));
+  url.searchParams.set('limite', String(Math.min(limite, LIMITE_MAXIMO_ORIGEM)));
   if (cursor) url.searchParams.set('cursor', cursor);
   return url.toString();
 }
@@ -92,9 +103,8 @@ export async function buscarPaginaOrigem(config: ConfigMigracao, fetchFn: typeof
   return corpo as PaginaOrigem;
 }
 
-/** Confere cada linha antes do UPSERT: objeto, com todas as colunas da chave preenchidas. */
+/** Confere cada linha antes do UPSERT: objeto, com todas as colunas da chave preenchidas (false e 0 são valores válidos). */
 export function validarLote(tab: TabelaMigracao, linhas: Record<string, unknown>[]): void {
-  if (tab.chave === null) throw new Error(`"${tab.nome}" não tem chave primária definida: não é copiada.`);
   for (const l of linhas) {
     if (!l || typeof l !== 'object' || Array.isArray(l)) throw new Error(`Linha inválida em "${tab.nome}".`);
     for (const c of tab.chave) {
@@ -103,8 +113,11 @@ export function validarLote(tab: TabelaMigracao, linhas: Record<string, unknown>
   }
 }
 
+/** Contagem local. Em catalogos, conta só o que a origem exporta (mesmo filtro). */
 export async function contarLocal(cliente: ClienteMigracao, tabela: string): Promise<number> {
-  const { count, error } = await cliente.from(tabela).select('*', { count: 'exact', head: true });
+  let q = cliente.from(tabela).select('*', { count: 'exact', head: true });
+  if (TABELAS_MIGRACAO.find(t => t.nome === tabela)?.filtroCatalogos) q = aplicarFiltroCatalogos(q);
+  const { count, error } = await q;
   if (error) throw new Error(`Não foi possível contar ${tabela} no banco local.`);
   return count ?? 0;
 }
@@ -117,7 +130,7 @@ export async function executarResumo(contexto: ContextoMigracao, deps: DepsMigra
   exigirMigracaoAtiva(deps.config);
   const tabelas: LinhaResumo[] = [];
   for (const tab of TABELAS_MIGRACAO) {
-    const linha: LinhaResumo = { tabela: tab.nome, copiavel: tab.chave !== null, origem: null, local: null, diferenca: null };
+    const linha: LinhaResumo = { tabela: tab.nome, copiavel: true, origem: null, local: null, diferenca: null };
     try {
       linha.origem = (await buscarPaginaOrigem(deps.config, deps.fetchFn, tab.nome, 1)).total;
       linha.local = await contarLocal(deps.cliente, tab.nome);
@@ -137,7 +150,6 @@ export async function executarCopiarLote(contexto: ContextoMigracao, pedido: { t
   await exigirAdminMigracao(contexto);
   exigirMigracaoAtiva(deps.config);
   const tab = tabelaPermitida(pedido.tabela);
-  if (tab.chave === null) throw new Error(`"${tab.nome}" não tem chave primária definida: não é copiada.`);
   const pagina = await buscarPaginaOrigem(deps.config, deps.fetchFn, tab.nome, LIMITE_LOTE, pedido.cursor ?? null);
   validarLote(tab, pagina.linhas);
   if (pagina.linhas.length > 0) {

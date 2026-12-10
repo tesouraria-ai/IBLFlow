@@ -86,7 +86,7 @@ export function MigracaoDadosAdmin() {
 
   return <div className="space-y-4" data-testid="migracao-dados">
     <p className="text-sm font-medium text-amber-700 dark:text-amber-400">Rode só depois que o administrador do banco liberar a carga de movimentos.</p>
-    <p className="text-xs text-muted-foreground">Ordem de carga: {TABELAS_MIGRACAO.map((t, i) => `${i + 1}. ${t.nome}${t.chave === null ? ' (não copiada)' : ''}`).join(' · ')}</p>
+    <p className="text-xs text-muted-foreground">Ordem de carga: {TABELAS_MIGRACAO.map((t, i) => `${i + 1}. ${t.nome}`).join(' · ')}</p>
     <div className="flex gap-2 flex-wrap">
       <button type="button" onClick={() => void atualizar()} disabled={ocupadoAgora} className="px-3 py-2 rounded-lg border text-sm disabled:opacity-50 inline-flex items-center gap-1"><RefreshCw className="w-4 h-4" /> Atualizar contagens</button>
       <button type="button" onClick={() => void copiarNaOrdem()} disabled={ocupadoAgora || !linhas} className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-50 inline-flex items-center gap-1"><Copy className="w-4 h-4" /> Copiar na ordem</button>
