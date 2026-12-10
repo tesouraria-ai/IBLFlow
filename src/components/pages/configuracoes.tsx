@@ -27,6 +27,7 @@ import { AlertaPlanilhaSisgp } from '@/components/alerta-planilha-sisgp';
 import { CobrancaCadastroAdmin } from '@/components/cobranca-cadastro-admin';
 import { FichaCabecalhoAdmin } from '@/components/ficha-cabecalho-admin';
 import { EmpresasAdmin } from '@/components/empresas-admin';
+import { MigracaoDadosSecao } from '@/components/migracao-dados-admin';
 import { CampoReais } from '@/components/campo-reais';
 import { MSG_VALOR_INVALIDO, validarValor } from '@/lib/valor-reais';
 
@@ -96,6 +97,7 @@ export function Configuracoes() {
     {isAdmin && <MenuRecolhivel titulo="Ficha impressa: cabeçalho" descricao="Nome do grupo, endereço e logo da ficha dos sócios (impressão e Excel)." chave={`cf-config-ficha-cab-aberto:${email ?? 'anonimo'}`}>
       <FichaCabecalhoAdmin isAdmin={isAdmin} />
     </MenuRecolhivel>}
+    {isAdmin && <MigracaoDadosSecao chave={`cf-config-migracao-aberto:${email ?? 'anonimo'}`} />}
   </div>;
 }
 
