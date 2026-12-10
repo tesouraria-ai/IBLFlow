@@ -41,6 +41,10 @@ vi.mock('@/integrations/supabase/client', () => {
   };
   return { supabase: { auth: { getUser: async () => ({ data: { user: estado.usuario } }) }, from: (t: string) => tabela(t) } };
 });
+const registrarMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/empresas-cadastro.functions', () => ({
+  registrarAuditoriaEmpresa: (args: { data: unknown }) => registrarMock(args),
+}));
 vi.mock('@/hooks/use-is-admin', () => ({ useIsAdmin: () => true, useUserEmail: () => 'x@x.com' }));
 
 import { razaoSocialDaEmpresa, salvarCadastroEmpresa, definirCadastroEmpresas, cnpjValido, ehLinhaSemEmpresa } from '@/lib/empresas-cadastro';
@@ -63,6 +67,12 @@ beforeEach(() => {
   cleanup();
   cadastrar();
   estado.auditoria = []; estado.gravacoes = []; estado.usuario = { id: 'adm-1' }; estado.falhaAuditoria = false;
+  registrarMock.mockReset();
+  registrarMock.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+    if (estado.falhaAuditoria) throw new Error('auditoria indisponível');
+    estado.auditoria.push(data);
+    return { ok: true };
+  });
   definirCadastroEmpresas([]);
   useStore.setState({ empresas: [RA_ORIGINAL, { nome: 'ML NET', cnpj: '12.345.678/0001-90', razaoSocial: 'ML NET LTDA' }, TODAS] as any });
 });
@@ -97,13 +107,13 @@ describe('salvarCadastroEmpresa (gravação)', () => {
     expect(estado.catalogos.find(l => l.id === 1)!.dados.nome).toBe('RA');
   });
 
-  it('registra na auditoria quem alterou, o valor antigo e o novo (só os campos que mudaram)', async () => {
+  it('pede ao servidor o registro de auditoria: valor antigo e novo só dos campos que mudaram', async () => {
     await salvarCadastroEmpresa('RA', { razaoSocial: 'RA TELECOM LTDA', cnpj: '' });
-    expect(estado.auditoria).toHaveLength(1);
-    expect(estado.auditoria[0]).toMatchObject({
-      tabela: 'empresas', registro_id: '1', acao: 'UPDATE', usuario_id: 'adm-1',
-      antes: { nome: 'RA', razaoSocial: '' },
-      depois: { nome: 'RA', razaoSocial: 'RA TELECOM LTDA' },
+    expect(registrarMock).toHaveBeenCalledTimes(1);
+    expect(estado.auditoria[0]).toEqual({
+      registroId: '1', apelido: 'RA',
+      antes: { razaoSocial: '' },
+      depois: { razaoSocial: 'RA TELECOM LTDA' },
     });
   });
 

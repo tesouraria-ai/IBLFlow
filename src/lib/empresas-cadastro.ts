@@ -62,10 +62,14 @@ export async function salvarCadastroEmpresa(apelido: string, campos: CamposEmpre
   const alterados = (Object.keys(depois) as (keyof CamposEmpresa)[]).filter(c => antes[c] !== depois[c]);
   const soAntes = Object.fromEntries(alterados.map(c => [c, antes[c]]));
   const soDepois = Object.fromEntries(alterados.map(c => [c, depois[c]]));
-  const { error: erroAuditoria } = await (supabase as any).from('auditoria').insert({
-    tabela: TIPO_CADASTRO_EMPRESA, registro_id: String(linha.id), acao: 'UPDATE', usuario_id: user.id,
-    antes: { nome: apelido, ...soAntes }, depois: { nome: apelido, ...soDepois },
-  });
-  if (erroAuditoria) console.warn('Auditoria do cadastro de empresa não gravada:', erroAuditoria.message);
-  return { ...depois, alterado: true, auditoriaOk: !erroAuditoria };
+  // A alteração já está gravada: se a auditoria falhar, a razão social fica salva e o resultado avisa.
+  try {
+    // Import sob demanda: a store carrega este módulo na partida e não precisa do código de servidor.
+    const { registrarAuditoriaEmpresa } = await import('./empresas-cadastro.functions');
+    await registrarAuditoriaEmpresa({ data: { registroId: String(linha.id), apelido, antes: soAntes, depois: soDepois } });
+    return { ...depois, alterado: true, auditoriaOk: true };
+  } catch (e) {
+    console.warn('Auditoria do cadastro de empresa não gravada:', e instanceof Error ? e.message : e);
+    return { ...depois, alterado: true, auditoriaOk: false };
+  }
 }
