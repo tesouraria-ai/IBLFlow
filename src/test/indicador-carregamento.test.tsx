@@ -27,10 +27,10 @@ describe('IndicadorCarregamento', () => {
   });
 
   it('tela inteira (carregamento do app): centro da tela', () => {
-    render(<IndicadorCarregamento telaInteira texto="Carregando ConciliaFlow…" />);
+    render(<IndicadorCarregamento telaInteira texto="Carregando IBLFlow…" />);
     const tela = document.querySelector('[data-carregando-tela]')!;
     expect(tela.className).toMatch(/min-h-screen flex items-center justify-center/);
-    expect(screen.getByRole('status').textContent).toBe('Carregando ConciliaFlow…');
+    expect(screen.getByRole('status').textContent).toBe('Carregando IBLFlow…');
   });
 
   it('não aparece quando não está carregando', () => {

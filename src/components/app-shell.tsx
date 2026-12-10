@@ -67,7 +67,7 @@ export function AppShell({ paginaInicial = 'visao-geral', filtroInicial }: { pag
   }, [loadSeedData]);
 
   if (!loaded || !acessoCarregado) {
-    return <IndicadorCarregamento telaInteira texto="Carregando ConciliaFlow…" />;
+    return <IndicadorCarregamento telaInteira texto="Carregando IBLFlow…" />;
   }
 
   const renderPage = () => {

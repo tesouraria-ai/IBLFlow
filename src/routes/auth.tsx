@@ -12,10 +12,10 @@ export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>): { next?: string } => ({ next: typeof s["next"] === "string" ? s["next"] : undefined }),
   head: () => ({
     meta: [
-      { title: "Entrar - ConciliaFlow" },
-      { name: "description", content: "Acesso restrito ao ConciliaFlow para usuários cadastrados pelo administrador." },
-      { property: "og:title", content: "Entrar - ConciliaFlow" },
-      { property: "og:description", content: "Acesso restrito ao ConciliaFlow para usuários cadastrados pelo administrador." },
+      { title: "Entrar - IBLFlow" },
+      { name: "description", content: "Acesso restrito ao IBLFlow para usuários cadastrados pelo administrador." },
+      { property: "og:title", content: "Entrar - IBLFlow" },
+      { property: "og:description", content: "Acesso restrito ao IBLFlow para usuários cadastrados pelo administrador." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -125,7 +125,7 @@ export function AuthPage() {
       <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <form onSubmit={enviarPrimeiroAcesso} className="w-full max-w-sm bg-card border rounded-xl shadow-sm p-6 space-y-4" noValidate>
           {logo}
-          <p className="text-sm text-muted-foreground">Primeiro acesso: cadastre o administrador do ConciliaFlow. Esta opção só aparece enquanto não houver administrador.</p>
+          <p className="text-sm text-muted-foreground">Primeiro acesso: cadastre o administrador do IBLFlow. Esta opção só aparece enquanto não houver administrador.</p>
           <label className="block text-sm space-y-1"><span>Nome</span>
             <input required autoComplete="name" value={nome} onChange={e => setNome(e.target.value)} className="field" aria-label="Nome" />
           </label>
@@ -151,7 +151,7 @@ export function AuthPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <form onSubmit={enviar} className="w-full max-w-sm bg-card border rounded-xl shadow-sm p-6 space-y-4" noValidate>
-        {/* Logo oficial (já traz o nome ConciliaFlow): texto escuro no tema claro e texto branco no tema escuro, como o fundo do card. */}
+        {/* Logo oficial (já traz o nome IBLFlow): texto escuro no tema claro e texto branco no tema escuro, como o fundo do card. */}
         {logo}
         <p className="text-sm text-muted-foreground">Entre com o telefone e a senha cadastrados pelo administrador.</p>
         <label className="block text-sm space-y-1"><span>Telefone</span>

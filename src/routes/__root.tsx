@@ -85,7 +85,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ConciliaFlow - Conciliação Bancária" },
+      { title: "IBLFlow - Conciliação Bancária" },
       { name: "description", content: "Sistema de conciliação bancária e gestão financeira empresarial" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

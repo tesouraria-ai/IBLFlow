@@ -121,7 +121,7 @@ export function Sidebar({ page, setPage, open, setOpen }: SidebarProps) {
         {/* Footer */}
         {open && (
           <div className="px-4 py-3 border-t border-white/10 text-xs text-white/40">
-            ConciliaFlow v1.0
+            IBLFlow v1.0
           </div>
         )}
       </aside>

@@ -1,6 +1,6 @@
-# ConciliaFlow Financeiro
+# IBLFlow Financeiro
 
-Importe o projeto existente do repositório GitHub https://github.com/Muriellss/conciliaflow (branch main) e mantenha o código como está, sem recriar o app do zero. O app é o ConciliaFlow, um sistema de conciliação bancária e gestão financeira em Next.js, 100% client-side (dados em localStorage com seed em /public/seed/*.json). Todo o texto deve continuar em português do Brasil, com valores em R$ e datas DD/MM/AAAA. Assim que importar, me informe a estrutura encontrada e se algo impede o app de rodar no preview.
+Importe o projeto existente do repositório GitHub https://github.com/Muriellss/conciliaflow (branch main) e mantenha o código como está, sem recriar o app do zero. O app é o IBLFlow, um sistema de conciliação bancária e gestão financeira em Next.js, 100% client-side (dados em localStorage com seed em /public/seed/*.json). Todo o texto deve continuar em português do Brasil, com valores em R$ e datas DD/MM/AAAA. Assim que importar, me informe a estrutura encontrada e se algo impede o app de rodar no preview.
 
 This project was built with [Lovable](https://lovable.dev).
 

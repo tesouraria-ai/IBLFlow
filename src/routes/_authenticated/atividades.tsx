@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_authenticated/atividades")({
     busca.filtro === "atrasadas" ? { filtro: "atrasadas" } : {},
   head: () => ({
     meta: [
-      { title: "Atividades - ConciliaFlow" },
+      { title: "Atividades - IBLFlow" },
       { name: "description", content: "Demandas e lembretes da equipe de conciliação." },
       { name: "robots", content: "noindex" },
     ],

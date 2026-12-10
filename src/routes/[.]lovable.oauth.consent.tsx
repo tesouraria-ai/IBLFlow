@@ -12,7 +12,7 @@ const oauth = () => (supabase.auth as unknown as { oauth: OAuthApi }).oauth;
 
 export const Route = createFileRoute("/.lovable/oauth/consent")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Autorizar acesso - ConciliaFlow" }, { name: "description", content: "Autorize o acesso de aplicativos à sua conta ConciliaFlow." }, { property: "og:title", content: "Autorizar acesso - ConciliaFlow" }, { property: "og:description", content: "Autorize o acesso de aplicativos à sua conta ConciliaFlow." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Autorizar acesso - IBLFlow" }, { name: "description", content: "Autorize o acesso de aplicativos à sua conta IBLFlow." }, { property: "og:title", content: "Autorizar acesso - IBLFlow" }, { property: "og:description", content: "Autorize o acesso de aplicativos à sua conta IBLFlow." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (s: Record<string, unknown>) => ({
     authorization_id: typeof s["authorization_id"] === "string" ? s["authorization_id"] : "",
   }),
@@ -60,11 +60,11 @@ function Consent() {
   return (
     <main className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md bg-card border rounded-xl shadow-sm p-6 space-y-4">
-        <h1 className="font-display text-xl font-bold">Conectar {cliente} ao ConciliaFlow</h1>
+        <h1 className="font-display text-xl font-bold">Conectar {cliente} ao IBLFlow</h1>
         {conta && <p className="text-sm text-muted-foreground">Conta conectada: {conta}</p>}
-        <p className="text-sm">{cliente} poderá consultar suas contas bancárias e movimentos do ConciliaFlow em seu nome.</p>
+        <p className="text-sm">{cliente} poderá consultar suas contas bancárias e movimentos do IBLFlow em seu nome.</p>
         {details?.client?.redirect_uri && <p className="text-xs text-muted-foreground break-all">Retorno: {details.client.redirect_uri}</p>}
-        <p className="text-xs text-muted-foreground">Isso não ignora as permissões do ConciliaFlow.</p>
+        <p className="text-xs text-muted-foreground">Isso não ignora as permissões do IBLFlow.</p>
         {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
         <div className="flex gap-2">
           <button disabled={busy} onClick={() => decidir(true)} className="flex-1 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-60">Autorizar</button>
