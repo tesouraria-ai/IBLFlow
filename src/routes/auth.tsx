@@ -25,8 +25,7 @@ export const Route = createFileRoute("/auth")({
 
 const logo = (
   <h1 className="flex items-center h-11" data-logo>
-    <img src="/brand/logo.svg" alt="ConciliaFlow" className="h-11 w-auto max-w-full object-contain dark:hidden" />
-    <img src="/brand/logo-dark.svg" alt="ConciliaFlow" className="h-11 w-auto max-w-full object-contain hidden dark:block" />
+    <span className="font-display text-2xl font-bold tracking-tight text-foreground">IBLFlow</span>
   </h1>
 );
 

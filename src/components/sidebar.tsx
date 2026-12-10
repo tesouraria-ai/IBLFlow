@@ -75,12 +75,12 @@ export function Sidebar({ page, setPage, open, setOpen }: SidebarProps) {
         {/* Logo */}
         <div className={cn('flex items-center border-b border-white/10 py-4', open ? 'justify-between px-4' : 'flex-col gap-2 px-2')}>
           {open ? (
-            // Logo completo: sempre a versão de texto branco (o fundo da sidebar é verde-escuro nos dois temas).
+            // Nome do app em texto branco (o fundo da sidebar é verde-escuro nos dois temas).
             <div className="flex items-center min-w-0" data-logo>
-              <img src="/brand/logo-dark.svg" alt="ConciliaFlow" className="h-9 w-auto max-w-[180px]" />
+              <span className="font-display text-xl font-bold tracking-tight text-white truncate">IBLFlow</span>
             </div>
           ) : (
-            <img src="/brand/icone-48.png" alt="ConciliaFlow" className="hidden md:block h-8 w-8" data-logo-icone />
+            <img src="/brand/icone-48.png" alt="IBLFlow" className="hidden md:block h-8 w-8" data-logo-icone />
           )}
           <button onClick={() => setOpen(!open)} className="p-1 hover:bg-white/10 rounded hidden md:block">
             <ChevronLeft className={cn('w-4 h-4 transition-transform', !open && 'rotate-180')} />
