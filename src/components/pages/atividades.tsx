@@ -183,7 +183,7 @@ export function Atividades({ filtroInicial }: { filtroInicial?: 'atrasadas' }) {
       {/* Cabeçalho */}
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ConciliaFlow</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">IBLFlow</p>
           <h1 className="text-2xl font-bold tracking-tight">Atividades</h1>
           <p className="text-sm text-muted-foreground">Distribua e acompanhe as demandas da equipe de analistas.</p>
         </div>

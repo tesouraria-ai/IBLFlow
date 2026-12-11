@@ -6,7 +6,7 @@ import { supabaseForUser } from "../supabase";
 export default defineTool({
   name: "listar_movimentos",
   title: "Listar movimentos",
-  description: "Lista os movimentos financeiros (lançamentos) mais recentes do ConciliaFlow, com paginação.",
+  description: "Lista os movimentos financeiros (lançamentos) mais recentes do IBLFlow, com paginação.",
   inputSchema: {
     limite: z.number().int().min(1).max(200).default(50).describe("Quantidade máxima de movimentos (1-200)."),
     deslocamento: z.number().int().min(0).default(0).describe("Quantos movimentos pular (paginação)."),

@@ -5,7 +5,7 @@ import { supabaseForUser } from "../supabase";
 export default defineTool({
   name: "listar_contas_bancarias",
   title: "Listar contas bancárias",
-  description: "Lista as contas bancárias cadastradas no ConciliaFlow com seus dados (saldo, banco, filial).",
+  description: "Lista as contas bancárias cadastradas no IBLFlow com seus dados (saldo, banco, filial).",
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_args, ctx) => {

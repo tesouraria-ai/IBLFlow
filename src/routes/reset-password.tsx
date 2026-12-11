@@ -6,10 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Criar senha - ConciliaFlow" },
-      { name: "description", content: "Defina sua senha de acesso ao ConciliaFlow." },
-      { property: "og:title", content: "Criar senha - ConciliaFlow" },
-      { property: "og:description", content: "Defina sua senha de acesso ao ConciliaFlow." },
+      { title: "Criar senha - IBLFlow" },
+      { name: "description", content: "Defina sua senha de acesso ao IBLFlow." },
+      { property: "og:title", content: "Criar senha - IBLFlow" },
+      { property: "og:description", content: "Defina sua senha de acesso ao IBLFlow." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -39,7 +39,7 @@ function ResetPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <form onSubmit={salvar} className="w-full max-w-sm bg-card border rounded-xl shadow-sm p-6 space-y-4">
         <h1 className="font-display text-xl font-bold">Criar senha</h1>
-        <p className="text-sm text-muted-foreground">Defina a senha que você vai usar para entrar no ConciliaFlow.</p>
+        <p className="text-sm text-muted-foreground">Defina a senha que você vai usar para entrar no IBLFlow.</p>
         <label className="block text-sm space-y-1"><span>Nova senha</span>
           <input type="password" required autoComplete="new-password" value={senha} onChange={e => setSenha(e.target.value)} className="field" />
         </label>

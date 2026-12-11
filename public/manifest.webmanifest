@@ -1,6 +1,6 @@
 {
-  "name": "ConciliaFlow - Conciliação Bancária",
-  "short_name": "ConciliaFlow",
+  "name": "IBLFlow - Conciliação Bancária",
+  "short_name": "IBLFlow",
   "description": "Sistema de conciliação bancária e gestão financeira empresarial",
   "start_url": "/",
   "display": "standalone",

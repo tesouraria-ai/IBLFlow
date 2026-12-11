@@ -8,7 +8,7 @@ export const HTML_PAINEL = `<!doctype html>
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#000000">
-<title>Painel ConciliaFlow</title>
+<title>Painel IBLFlow</title>
 <style>
 html,body{margin:0;padding:0;background:#000;color:#fff;font-family:Roboto,Arial,sans-serif;overflow:hidden;height:100%}
 #tela{padding:10px 14px;-webkit-box-sizing:border-box;box-sizing:border-box;height:100%;display:-webkit-box;display:flex;-webkit-box-orient:vertical;flex-direction:column}
