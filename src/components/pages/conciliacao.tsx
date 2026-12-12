@@ -34,6 +34,7 @@ import { alteracaoDeEdicao } from '@/lib/aprovacoes';
 import { sentidoDoLancamento, sentidoInformado } from '@/lib/utils';
 import { camposHerdadosNovo, planosComTipoPadrao } from '@/lib/tipo-despesa';
 import { acompanharFichaSocio, tocaFichaSocio } from '@/lib/ficha-credito-cliente';
+import { ehContaFicha } from '@/lib/socios';
 import { RejeitarDialog } from '@/components/rejeitar-dialog';
 import { rejeitarEmBlocos, separarParaRejeicao, uniaoDeIds } from '@/lib/rejeicao';
 import { gravarPagamentoDoLote } from '@/lib/pagamento';
@@ -53,6 +54,11 @@ import { dataDeReferencia, transferenciasInternas } from '@/lib/calendar-utils';
 import { SeletorDataReferencia } from '@/components/seletor-data-referencia';
 import { useNomesUsuarios } from '@/hooks/use-nomes-usuarios';
 import { formatoCarga } from '@/components/valor-carga';
+
+/** Rótulo curto da origem do lançamento interno (SISGP, IXC ou manual). */
+const origemCurta = (m: any) => m?.origem === 'sisgp' ? 'SISGP' : m?.ixcBaixa ? 'IXC' : 'manual';
+/** Retirada de sócio pendente vinda do SISGP: vincular ao título evita duplicar. */
+const retiradaSocioPendente = (m: any) => m?.origem === 'sisgp' && m?.status === 'pendente' && ehContaFicha(m?.banco);
 
 const TAMANHO_PARTE = 500; // mesmo limite aceito pelo servidor por chamada
 
@@ -683,7 +689,7 @@ export function Conciliacao() {
           return (
             <button key={nome} type="button" aria-pressed={ativa} onClick={() => setContaFiltro(nome)}
               className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition ${ativa ? 'border-grafite bg-card font-medium text-foreground shadow-sm' : 'border-border bg-transparent text-muted-foreground hover:text-foreground'}`}>
-              {nome === 'Todas' ? 'Todas as contas' : nome}
+              {nome === 'Todas' ? 'Todas as contas' : nome}{' '}
               <span className="tabular-nums text-xs text-muted-foreground" data-pendentes-conta>{qtd} pend.</span>
             </button>
           );
@@ -770,11 +776,11 @@ export function Conciliacao() {
       <div id="concilia-split" className="grid grid-cols-1 lg:grid-cols-[var(--divisao)_8px_var(--restante)] gap-0 items-stretch" style={{ '--divisao': `${divisao}%`, '--restante': `${100 - divisao}%` } as CSSProperties}>
         {/* Lado Banco */}
         <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
-          <div className="bg-blue-50 px-4 py-2.5 border-b border-blue-100">
-            <h3 className="text-sm font-semibold text-blue-800 flex flex-wrap gap-x-3">Lado Banco · Pendentes do extrato ({formatNumber(ladoBanco.length)})<span className="font-normal text-xs" data-marcados-banco>{selBanco.length} marcada(s) · {formatCurrency(somaSelBanco)}</span></h3>
+          <div className="px-4 py-2.5 border-b bg-muted/30">
+            <h3 className="text-sm font-semibold flex flex-wrap gap-x-3">Extrato do banco · {formatNumber(ladoBanco.length)} pendentes<span className="font-normal text-xs text-muted-foreground" data-marcados-banco>{selBanco.length} marcada(s) · {formatCurrency(somaSelBanco)}</span></h3>
           </div>
           <div className="overflow-auto" style={{ height: `${alturaLista}px` }}>
-            <table className="w-full text-xs">
+            <table className="tabela w-full text-xs">
               <thead className="bg-muted/50 sticky top-0">
                 <tr>{<th className="py-2 px-2 w-8"><input type="checkbox" aria-label="Marcar todos do lado banco" checked={ladoBanco.length > 0 && selBanco.length === ladoBanco.length} onChange={e => marcarTodos(setMarcadosBanco, ladoBanco, e.target.checked)} /></th>}<th className="text-left py-2 px-2">Data</th><th className="text-left py-2 px-2">Histórico</th><th className="text-right py-2 px-2">Valor</th><th className="text-center py-2 px-2">Status</th></tr>
               </thead>
@@ -782,11 +788,11 @@ export function Conciliacao() {
                 {ladoBanco.slice(0, limiteBanco).map((m: any) => (
                   <tr key={m.id} onClick={() => setSelectedBanco(m.id)} onDoubleClick={() => abrirDetalheExtrato(m)} data-linha-banco={m.id}
                     title="Clique duplo: detalhes da linha do extrato"
-                    className={`border-t border-border/50 cursor-pointer transition ${selectedBanco === m.id ? 'bg-blue-50' : aClassificarDe(m) ? 'bg-amber-50 dark:bg-amber-500/10' : 'hover:bg-muted/30'}`} data-a-classificar={aClassificarDe(m) || undefined}>
+                    className={`border-t border-border/50 cursor-pointer transition ${selectedBanco === m.id ? 'bg-[hsl(var(--positivo)/0.08)]' : aClassificarDe(m) ? 'bg-amber-50 dark:bg-amber-500/10' : 'hover:bg-muted/30'}`} data-a-classificar={aClassificarDe(m) || undefined}>
                     {<td className="py-2 px-2" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label="Marcar lançamento do banco" checked={marcadosBanco.has(m.id)} onChange={() => alternar(setMarcadosBanco, m.id)} /></td>}
-                    <td className="py-2 px-2 font-mono" title={`Lançamento ${formatDate(m.dataLancamento)} · Pagamento ${formatDate(m.dataPagamento)}`}>{formatDate(dataDeReferencia(m, dataReferencia))}</td>
-                    <td className="py-2 px-2"><div className="max-w-[360px] whitespace-normal break-words line-clamp-3" title={m.item || '-'}>{m.item || '-'}</div></td>
-                    <td className={`py-2 px-2 text-right font-mono ${isReceita(m) ? 'text-green-700' : 'text-red-700'}`}>{formatCurrency(m.valor)}</td>
+                    <td className="py-2 px-2 font-mono text-muted-foreground" title={`Lançamento ${formatDate(m.dataLancamento)} · Pagamento ${formatDate(m.dataPagamento)}`}>{formatDate(dataDeReferencia(m, dataReferencia))}</td>
+                    <td className="py-2 px-2"><div className="max-w-[360px] whitespace-normal break-words line-clamp-3" title={m.item || '-'}>{m.item || '-'}</div><span className="block text-[10px] text-muted-foreground">Extrato</span></td>
+                    <td className={`py-2 px-2 text-right font-mono tabular-nums ${isReceita(m) ? 'text-positivo' : 'text-negativo'}`}>{formatCurrency(m.valor)}</td>
                     <td className="py-2 px-2 text-center"><span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px]">Pendente</span></td>
                   </tr>
                 ))}
@@ -804,12 +810,12 @@ export function Conciliacao() {
 
         {/* Lado Interno */}
         <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
-          <div className="bg-green-50 px-4 py-2.5 border-b border-green-100">
-            <h3 className="text-sm font-semibold text-green-800 flex flex-wrap gap-x-3">Lado Interno ({formatNumber(ladoInterno.length)})<span className="font-normal text-xs" data-marcados-interno>{selInterno.length} marcado(s) · {formatCurrency(somaSelInterno)}</span>
+          <div className="px-4 py-2.5 border-b bg-muted/30">
+            <h3 className="text-sm font-semibold flex flex-wrap gap-x-3">Lançamentos do app · {formatNumber(ladoInterno.length)} pendentes<span className="font-normal text-xs text-muted-foreground" data-marcados-interno>{selInterno.length} marcado(s) · {formatCurrency(somaSelInterno)}</span>
               <label className="font-normal text-xs flex items-center gap-1 ml-auto"><input type="checkbox" checked={soBaixadasIxc} onChange={e => setSoBaixadasIxc(e.target.checked)} aria-label={ROTULO_BAIXADA_IXC} /> {ROTULO_BAIXADA_IXC}</label></h3>
           </div>
           <div className="overflow-auto" style={{ height: `${alturaLista}px` }}>
-            <table className="w-full min-w-[860px] text-xs" aria-label="Lado interno">
+            <table className="tabela w-full min-w-[860px] text-xs" aria-label="Lado interno">
               <thead className="bg-muted/50 sticky top-0">
                 <tr>{<th className="py-2 px-2 w-8"><input type="checkbox" aria-label="Marcar todos do lado interno" checked={ladoInterno.length > 0 && selInterno.length === ladoInterno.length} onChange={e => marcarTodos(setMarcadosInterno, ladoInterno, e.target.checked)} /></th>}<th className="text-left py-2 px-2">Data</th><th className="text-left py-2 px-2">Histórico</th><th className="text-left py-2 px-2">Empresa</th><th className="text-left py-2 px-2">Filial</th><th className="text-left py-2 px-2">Conta</th><th className="text-left py-2 px-2">Classificação</th><th className="text-right py-2 px-2 sticky right-0 bg-muted">Valor</th></tr>
               </thead>
@@ -817,15 +823,15 @@ export function Conciliacao() {
                 {ladoInterno.slice(0, limiteInterno).map((m: any) => (
                   <tr key={m.id} onClick={() => setSelectedInterno(m.id)} onDoubleClick={() => abrirEdicao(m)} data-linha-interno={m.id}
                     title="Clique duplo: editar o lançamento"
-                    className={`border-t border-border/50 cursor-pointer transition ${selectedInterno === m.id ? 'bg-green-50' : 'hover:bg-muted/30'}`}>
+                    className={`border-t border-border/50 cursor-pointer transition ${selectedInterno === m.id ? 'bg-[hsl(var(--positivo)/0.08)]' : 'hover:bg-muted/30'}`}>
                     {<td className="py-2 px-2" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label="Marcar lançamento interno" checked={marcadosInterno.has(m.id)} onChange={() => alternar(setMarcadosInterno, m.id)} /></td>}
-                    <td className="py-2 px-2 font-mono" title={`Lançamento ${formatDate(m.dataLancamento)} · Pagamento ${formatDate(m.dataPagamento)}`}>{formatDate(dataDeReferencia(m, dataReferencia))}</td>
-                    <td className="py-2 px-2"><div className="max-w-[360px] whitespace-normal break-words line-clamp-3" title={m.item || '-'}>{m.item || '-'}</div>{baixadaNoIxcFaltaConciliar(m) && <span className="mt-0.5 inline-block text-[10px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 whitespace-nowrap" data-selo-baixada-ixc>{ROTULO_BAIXADA_IXC}</span>}</td>
+                    <td className="py-2 px-2 font-mono text-muted-foreground" title={`Lançamento ${formatDate(m.dataLancamento)} · Pagamento ${formatDate(m.dataPagamento)}`}>{formatDate(dataDeReferencia(m, dataReferencia))}</td>
+                    <td className="py-2 px-2"><div className="max-w-[360px] whitespace-normal break-words line-clamp-3" title={m.item || '-'}>{m.item || '-'}<span className="ml-1.5 text-[10px] text-muted-foreground">{origemCurta(m)}</span></div>{retiradaSocioPendente(m) && <span className="mt-0.5 block text-[10px] text-primary" data-retirada-socio>Vincular ao título pendente evita duplicar</span>}{baixadaNoIxcFaltaConciliar(m) && <span className="mt-0.5 inline-block text-[10px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 whitespace-nowrap" data-selo-baixada-ixc>{ROTULO_BAIXADA_IXC}</span>}</td>
                     <td className="py-2 px-2 whitespace-nowrap" data-col="empresa">{m.empresaNome || '—'}</td>
                     <td className="py-2 px-2" data-col="filial"><div className="max-w-[160px] truncate" title={m.filial || ''}>{m.filial || '—'}</div></td>
                     <td className="py-2 px-2" data-col="conta"><div className="max-w-[180px] truncate" title={m.banco || ''}>{m.banco || '—'}</div></td>
                     <td className="py-2 px-2">{aClassificarDe(m) ? <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-medium">{classificacaoExibida(m)}</span> : (m.classificacao || '—')}{internas.has(m.id) && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap" title="Transferência entre contas do grupo: a saída e a entrada se anulam">⇄ entre contas</span>}</td>
-                    <td className={`py-2 px-2 text-right font-mono sticky right-0 bg-card ${isReceita(m) ? 'text-green-700' : 'text-red-700'}`}>{formatCurrency(m.valor)}</td>
+                    <td className={`py-2 px-2 text-right font-mono tabular-nums sticky right-0 bg-card ${isReceita(m) ? 'text-positivo' : 'text-negativo'}`}>{formatCurrency(m.valor)}</td>
                   </tr>
                 ))}
                 {ladoInterno.length > limiteInterno && <tr><td colSpan={8} className="py-2 text-center"><button type="button" onClick={() => setLimiteInterno(l => l + LINHAS_POR_VEZ)} className="text-xs text-primary hover:underline">Mostrando {formatNumber(limiteInterno)} de {formatNumber(ladoInterno.length)} · mostrar mais {formatNumber(Math.min(LINHAS_POR_VEZ, ladoInterno.length - limiteInterno))}</button></td></tr>}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { ordenarContasBancarias, posicaoContaNoFim } from '@/lib/utils';
 
 // Cadastro sintético, fora de ordem, com contas especiais de várias empresas.
@@ -70,7 +70,9 @@ describe('Conciliação · filtro de conta na ordem padrão', () => {
 
   it('as opções do filtro "Conta" seguem a ordem padrão', () => {
     render(<Conciliacao />);
-    const select = screen.getAllByRole('combobox').find(s => [...(s as HTMLSelectElement).options].some(o => o.value === 'Todas' && o.textContent === 'Todas as contas')) as HTMLSelectElement;
-    expect([...select.options].slice(1).map(o => o.value)).toEqual(ESPERADO);
+    // Chips de conta (grupo "Conta"): "Todas as contas" e depois uma por conta, com a contagem de pendentes ao final.
+    const grupo = screen.getByRole('group', { name: 'Conta' });
+    const nomes = within(grupo).getAllByRole('button').map(b => (b.textContent ?? '').replace(/\s*\d+ pend\.$/, ''));
+    expect(nomes.slice(1)).toEqual(ESPERADO);
   });
 });

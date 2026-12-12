@@ -86,7 +86,7 @@ describe('Conciliação · Lado Interno', () => {
   it('clique simples seleciona (sem abrir); clique duplo abre o diálogo de edição', () => {
     render(<Conciliacao />);
     fireEvent.click(linhaInterno('I1'));
-    expect(linhaInterno('I1').className).toMatch(/bg-green-50/);
+    expect(linhaInterno('I1').className).toMatch(/bg-\[hsl\(var\(--positivo\)\/0\.08\)\]/);
     expect(screen.queryByRole('dialog', { name: 'Editar lançamento' })).toBeNull();
     fireEvent.doubleClick(linhaInterno('I1'));
     const dlg = screen.getByRole('dialog', { name: 'Editar lançamento' });
