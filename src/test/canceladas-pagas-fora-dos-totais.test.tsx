@@ -110,8 +110,8 @@ describe('Canceladas pagas fora de todos os totais', () => {
       mov({ item: 'Recebida cancelada', classificacao: 'RECEITAS', planoContas: 'Pix', valor: 700, situacaoPagamento: 'cancelada' }),
     ];
     render(<Receitas />);
-    expect(cartao('Recebidas/extrato')).toBe(formatCurrency(300));
-    expect(cartao('Total do período')).toBe(formatCurrency(300));
+    expect(cartao('Recebidas')).toBe(formatCurrency(300));
+    expect(cartao('Todas')).toBe(formatCurrency(300));
   });
 
   it('Orçamento: executado sem canceladas pagas', () => {

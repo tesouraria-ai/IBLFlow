@@ -91,7 +91,7 @@ describe('exclusão em lote', () => {
     const { r } = abrir(lista);
     fireEvent.click(screen.getByLabelText('Selecionar todos os visíveis'));
     const barra = screen.getByRole('toolbar', { name: 'Ações nos selecionados' });
-    expect(barra.textContent).toContain('3 selecionado(s)');
+    expect(barra.textContent).toContain('3 selecionados');
     fireEvent.click(within(barra).getByRole('button', { name: 'Excluir selecionados' }));
     const dlg = await screen.findByRole('alertdialog');
     // Adm: o importado não conciliado entra no lote (com motivo obrigatório)
