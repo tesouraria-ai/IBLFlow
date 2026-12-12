@@ -25,6 +25,7 @@ import { guardarFiltrosContasPagar, pagamentoSalvo, situacaoSalva } from '@/lib/
 import { formatCurrency } from '@/lib/utils';
 import { useStore } from '@/lib/store';
 import { ContasPagar } from '@/components/pages/contas-pagar';
+import { escolherVenc, valorVenc, radioVenc, escolherSit, valorSit, radioSit } from './radios-filtros-contas-pagar';
 
 // Lançamentos sintéticos (sem dados reais). "Hoje" = 07/11/2026.
 let n = 0;
@@ -63,9 +64,8 @@ const clicarPagamento = (valor: string) => fireEvent.click(screen.getByRole('tab
 const tabSelecionada = () => document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-cartao-pagamento');
 const opcoesPagamento = () => [...document.querySelectorAll('[role="tab"]')].map(t => t.getAttribute('data-cartao-pagamento'));
 const rodape = () => { const tf = document.querySelector('tfoot')!; return { texto: tf.textContent!, total: tf.querySelector('[data-total]')!.textContent }; };
-const situacao = () => screen.getByLabelText('Situação') as HTMLSelectElement;
 const OPCOES_SITUACAO = ['Todas', 'Pendente', 'Válida', 'Selecionada', 'Enviado ao banco', 'Recusada', 'Cancelada'];
-const escolher = (valor: string) => fireEvent.change(situacao(), { target: { value: valor } });
+const escolher = (valor: string) => escolherSit(valor);
 
 beforeEach(() => {
   cleanup(); n = 0; guardarFiltrosContasPagar(null);
@@ -131,10 +131,10 @@ describe('Contas a Pagar: filtro Situação', () => {
     sb.movimentos = cenario();
     render(<ContasPagar />);
     fireEvent.click(screen.getByRole('button', { name: /^Situação/ }));
-    expect(situacao().closest('label')!.querySelector('span')!.textContent).toBe('Situação');
-    expect([...situacao().options].map(o => o.textContent)).toEqual(OPCOES_SITUACAO);
+    expect(screen.getByRole('radiogroup', { name: 'Situação', hidden: true })).toBeTruthy();
+    expect([...screen.getByRole('radiogroup', { name: 'Situação', hidden: true }).querySelectorAll('[role="radio"]')].map(o => o.textContent!.trim())).toEqual(OPCOES_SITUACAO);
     expect(opcoesPagamento()).toEqual([...FILTROS_STATUS_CONTAS_PAGAR]);
-    expect(situacao().value).toBe('todas');
+    expect(valorSit()).toBe('todas');
     expect(linhas()).toEqual([...TODAS].sort());
     for (const [filtro, itens] of Object.entries(ESPERADO)) {
       escolher(filtro);
@@ -163,7 +163,7 @@ describe('Contas a Pagar: filtro Situação', () => {
   it('combina com vencimento, Pagamento, busca e data de pagamento', () => {
     sb.movimentos = cenario();
     render(<ContasPagar />);
-    fireEvent.change(screen.getByLabelText('Período de vencimento'), { target: { value: 'personalizado' } });
+    escolherVenc('personalizado');
     escolher('valida');
     fireEvent.change(screen.getByLabelText('Vencimento até'), { target: { value: '2026-11-10' } });
     expect(linhas()).toEqual(['Válida vencida']);
@@ -231,7 +231,7 @@ describe('Contas a Pagar: filtro Situação', () => {
       sb.movimentos = cenario();
       render(<ContasPagar />);
       expect(tabSelecionada()).toBe('Todos');
-      expect(situacao().value).toBe('todas');
+      expect(valorSit()).toBe('todas');
       expect(linhas()).toEqual([...TODAS].sort());
     }
   });

@@ -32,6 +32,7 @@ vi.mock('sonner', () => ({ toast: { success: () => {}, error: () => {}, info: ()
 import { useStore } from '@/lib/store';
 import { ContasPagar } from '@/components/pages/contas-pagar';
 import { guardarFiltrosContasPagar, passaClassificacaoEPlano, planosAgrupados } from '@/lib/filtro-contas-pagar';
+import { escolherVenc, valorVenc, radioVenc, escolherSit, valorSit, radioSit } from './radios-filtros-contas-pagar';
 
 // Dados sintéticos (agosto/2026).
 let n = 0;
@@ -61,7 +62,7 @@ function abrir() {
   const tela = render(<ContasPagar />);
   fireEvent.click(screen.getByRole('button', { name: /^Mais filtros/ }));
   // Estes testes são de Plano de contas: vencimento no mês do fixture (agosto), como o topo fazia antes.
-  fireEvent.change(screen.getByLabelText('Período de vencimento'), { target: { value: 'personalizado' } });
+  escolherVenc('personalizado');
   fireEvent.change(screen.getByLabelText('Vencimento de'), { target: { value: '2026-08-01' } });
   fireEvent.change(screen.getByLabelText('Vencimento até'), { target: { value: '2026-08-31' } });
   return tela;
@@ -106,7 +107,7 @@ describe('Contas a Pagar: filtros de Classificação e Plano', () => {
     fireEvent.change(screen.getByLabelText('Vencimento de'), { target: { value: '2026-08-25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Limpar tudo' }));
     // Limpar volta o vencimento para "Mês atual" (setembro, pela data fixa deste teste) e zera Classificação e Plano.
-    expect((screen.getByLabelText('Período de vencimento') as HTMLSelectElement).value).toBe('mes');
+    expect(valorVenc()).toBe('mes');
     expect(screen.getByRole('button', { name: 'Filtro Classificação' }).textContent).toBe('Todos');
     expect(screen.getByRole('button', { name: 'Filtro Plano de contas' }).textContent).toBe('Todos');
   });

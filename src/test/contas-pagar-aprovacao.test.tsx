@@ -42,6 +42,7 @@ const montarEventos = () => sb.eventos.map(e => ({ id: e.id, movimentoId: e.movi
 import { useStore } from '@/lib/store';
 import { ContasPagar } from '@/components/pages/contas-pagar';
 import { formatCurrency } from '@/lib/utils';
+import { escolherVenc, valorVenc, radioVenc, escolherSit, valorSit, radioSit } from './radios-filtros-contas-pagar';
 
 let n = 0;
 const mov = (x: Partial<Movimento> & Record<string, unknown> = {}): Movimento => ({
@@ -373,10 +374,9 @@ describe('Contas a Pagar · filtro Pagamento (antes Status)', () => {
       abrir(Object.values(montar()));
       await waitFor(() => expect(linhaDe('F aprovado').querySelector('[data-status]')!.getAttribute('data-status')).toBe('aprovado'));
       const itens = () => [...document.querySelectorAll('tbody [data-descricao]')].map(b => b.textContent).sort();
-      const situacao = screen.getByLabelText('Situação');
-      fireEvent.change(situacao, { target: { value: 'enviado' } });
+      escolherSit('enviado');
       await waitFor(() => expect(itens()).toEqual(['F aprovado', 'F enviado']));
-      fireEvent.change(situacao, { target: { value: 'recusada' } });
+      escolherSit('recusada');
       await waitFor(() => expect(itens()).toEqual(['F recusado']));
       // combina com o Pagamento: Recusada + Conciliado = nada
       clicarPagamento('Conciliado');

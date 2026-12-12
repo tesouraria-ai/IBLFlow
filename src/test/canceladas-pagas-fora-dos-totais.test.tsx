@@ -25,6 +25,7 @@ import { formatCurrency } from '@/lib/utils';
 import { ContasPagar } from '@/components/pages/contas-pagar';
 import { Receitas } from '@/components/pages/receitas';
 import { Relatorios } from '@/components/pages/relatorios';
+import { escolherVenc, valorVenc, radioVenc, escolherSit, valorSit, radioSit } from './radios-filtros-contas-pagar';
 
 (globalThis as any).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 
@@ -84,7 +85,7 @@ describe('Canceladas pagas fora de todos os totais', () => {
     cleanup();
     sb.movimentos = [...sb.movimentos, mov({ item: 'Aberta cancelada', valor: 30, dataPagamento: '', situacaoPagamento: 'cancelada' })];
     render(<ContasPagar />);
-    fireEvent.change(screen.getByLabelText('Situação'), { target: { value: 'cancelada' } });
+    escolherSit('cancelada');
     expect(cartaoPagar('Lançamentos exibidos')).toBe('1');
     expect(document.querySelector('tfoot [data-total]')!.textContent).toBe(formatCurrency(30));
     expect(document.querySelector('tfoot')!.textContent).toContain('Total dos 1 lançamentos filtrados');
