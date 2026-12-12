@@ -430,3 +430,14 @@ tbody .cf-numero { animation: none; } /* linhas de tabela não animam */
 @media (prefers-reduced-motion: reduce) {
   .cf-painel:not([hidden]) { animation: cf-painel-fade 200ms ease-out both; }
 }
+
+/* Tabela padrão (item 3 dos padrões globais). Classes de utilitário nas células têm prioridade sobre estas regras. */
+@layer components {
+  .tabela { width: 100%; font-size: 14px; }
+  .tabela thead th { font-size: 12px; color: hsl(var(--muted-foreground)); background: hsl(var(--muted) / 0.4); position: sticky; top: 0; z-index: 1; }
+  .tabela td { border-top: 1px solid hsl(var(--border) / 0.6); }
+  @media (hover: hover) and (pointer: fine) {
+    .tabela tbody tr:hover { background: hsl(var(--muted) / 0.4); }
+  }
+  .tabela .num { text-align: right; font-variant-numeric: tabular-nums; }
+}

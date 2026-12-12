@@ -66,6 +66,7 @@ import { sisgpAposEdicao } from '@/lib/sisgp-edicao';
 import { useServerFn } from '@tanstack/react-start';
 import { Button } from '@/components/ui/button';
 import { StatusPonto, type TomStatus } from '@/components/ui/status-ponto';
+import { BarraSelecao } from '@/components/ui/barra-selecao';
 import { formatoCarga } from '@/components/valor-carga';
 import { conferirFilialDaEdicao } from '@/lib/cadastro-empresa-filial';
 import { campoDescricaoResumo, nomesDeDescricaoResumo, campoResumoFechamento, entraResumoFechamento, erroFlagResumo, passaFiltroResumo, type FiltroResumo } from '@/lib/fechamento-resumo';
@@ -743,8 +744,7 @@ export function ContasPagar() {
           </div>
         </div>
         {marcados.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b bg-primary/5" role="toolbar" aria-label="Ações nos selecionados">
-            <span className="text-sm font-medium">{marcados.length} selecionado(s) · {formatCurrency(Math.round(marcados.reduce((t: number, m: any) => t + valorLancamento(m), 0) * 100) / 100)}</span>
+          <BarraSelecao qtd={marcados.length} total={formatCurrency(Math.round(marcados.reduce((t: number, m: any) => t + valorLancamento(m), 0) * 100) / 100)} rotulo="Ações nos selecionados">
             {!todosDoFiltro && <button type="button" onClick={selecionarTodosDoFiltro} className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted" data-todos-do-filtro>Selecionar todos do filtro ({despesas.length})</button>}
             {/* Exclusão em lote: só o administrador (conciliados com vínculo ficam de fora, listados no aviso). */}
             {isAdmin && <button type="button" onClick={() => setExcluirLote(true)} className="text-sm px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50">Excluir selecionados</button>}
@@ -783,7 +783,7 @@ export function ContasPagar() {
             <button type="button" onClick={() => void marcarTipoLote('fixa')} className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted" data-acao-tipo="fixa">Marcar fixa</button>
             <button type="button" onClick={() => void marcarTipoLote('variavel')} className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted" data-acao-tipo="variavel">Marcar variável</button>
             <button type="button" onClick={() => setSelecionados(new Set())} className="text-sm px-3 py-1.5 rounded-lg hover:bg-muted">Limpar seleção</button>
-          </div>
+          </BarraSelecao>
         )}
         <ExcluirSelecionados lancamentos={marcados as any} completar={completarLista} isAdmin={isAdmin} aberto={excluirLote} onAbertoChange={setExcluirLote} onConcluir={() => setSelecionados(new Set())} />
         {pagarItens && <PagarDialog itens={pagarItens as any} bancos={bancos as any} onCancelar={() => setPagarItens(null)} onConfirmar={confirmarPagar} />}
@@ -794,7 +794,7 @@ export function ContasPagar() {
         {/* Largura fixa por coluna (table-layout: fixed); a Descrição ocupa o resto. Colunas escolhidas que não cabem:
             rolagem horizontal só dentro deste quadro, com Seleção/Vencimento/Descrição fixas à esquerda e Ações à direita. */}
         <div className="overflow-auto max-h-[70vh] max-w-full" data-tabela="contas-pagar">
-          <table className="w-full text-sm table-fixed" style={{ minWidth: colunas.larguraMinima }} aria-label="Contas a pagar">
+          <table className="tabela text-sm table-fixed" style={{ minWidth: colunas.larguraMinima }} aria-label="Contas a pagar">
             <colgroup>{colunasVisiveis.map(c => <col key={c.id} data-col={c.id} style={c.flexivel ? undefined : { width: c.largura }} />)}</colgroup>
             <thead className="bg-muted sticky top-0 z-10">
               <tr className="text-muted-foreground">

@@ -418,7 +418,7 @@ export function Receitas() {
         {/* Colunas escolhidas que não cabem: rolagem horizontal só dentro deste quadro; Data e Descrição fixas à esquerda,
             Ações à direita. */}
         <div className="overflow-auto max-h-[70vh] max-w-full" data-tabela="receitas">
-          <table className="w-full text-sm" style={{ minWidth: colunas.larguraMinima }} aria-label="Receitas">
+          <table className="tabela text-sm" style={{ minWidth: colunas.larguraMinima }} aria-label="Receitas">
             <thead className="bg-muted sticky top-0 z-10">
               <tr className="text-muted-foreground">
                 <th className={`text-center py-2.5 px-2 font-medium ${fixa('selecao', 'bg-muted z-20')}`} style={estiloFixa('selecao')} data-coluna="selecao">
