@@ -23,6 +23,7 @@ vi.mock('@/hooks/use-lancamentos-filtro', () => ({ useLancamentosDoFiltro: (chav
 import { useStore } from '@/lib/store';
 import { ContasPagar } from '@/components/pages/contas-pagar';
 import { guardarFiltrosContasPagar } from '@/lib/filtro-contas-pagar';
+import { escolherVenc, valorVenc, radioVenc, escolherSit, valorSit, radioSit } from './radios-filtros-contas-pagar';
 
 let n = 0;
 const mov = (x: Record<string, unknown> = {}): Movimento => ({
@@ -39,9 +40,8 @@ const clicarPagamento = (valor: string) => fireEvent.click(screen.getByRole('tab
 const tabSelecionada = () => document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-cartao-pagamento');
 const opcoesPagamento = () => [...document.querySelectorAll('[role="tab"]')].map(t => t.getAttribute('data-cartao-pagamento'));
 const presente = (texto: string) => !!screen.queryByText(texto);
-const vencimento = () => screen.getByLabelText('Período de vencimento') as HTMLSelectElement;
-const pagamento = () => screen.getByLabelText('Período de pagamento') as HTMLSelectElement;
 const opcao = (sel: HTMLSelectElement, valor: string) => sel.querySelector(`option[value="${valor}"]`) as HTMLOptionElement | null;
+const pagamento = () => screen.getByLabelText('Período de pagamento') as HTMLSelectElement;
 
 beforeEach(() => {
   cleanup(); n = 0; sb.chaves = [];
@@ -58,14 +58,14 @@ describe('abertura da tela', () => {
   it('Vencimento abre em "Mês atual" e Pagamento em "Sem filtro"', () => {
     sb.movimentos = [mov()];
     render(<ContasPagar />);
-    expect(vencimento().value).toBe('mes');
+    expect(valorVenc()).toBe('mes');
     expect(pagamento().value).toBe('');
   });
 
   it('às 22h de Brasília "Hoje" é 2 de dezembro (não o dia UTC)', () => {
     sb.movimentos = [mov({ item: 'Vence 2 dez', dataVencimento: '2026-12-02' }), mov({ item: 'Vence 3 dez', dataVencimento: '2026-12-03' })];
     render(<ContasPagar />);
-    fireEvent.change(vencimento(), { target: { value: 'hoje' } });
+    escolherVenc('hoje');
     expect(presente('Vence 2 dez')).toBe(true);
     expect(presente('Vence 3 dez')).toBe(false);
   });
@@ -75,7 +75,7 @@ describe('opções do Vencimento', () => {
   it('Ontem: só o vencimento de 1 de dezembro', () => {
     sb.movimentos = [mov({ item: 'Lança ontem', dataVencimento: '2026-12-01' }), mov({ item: 'Lança hoje', dataVencimento: '2026-12-02' })];
     render(<ContasPagar />);
-    fireEvent.change(vencimento(), { target: { value: 'ontem' } });
+    escolherVenc('ontem');
     expect(presente('Lança ontem')).toBe(true);
     expect(presente('Lança hoje')).toBe(false);
   });
@@ -83,7 +83,7 @@ describe('opções do Vencimento', () => {
   it('Mês anterior: novembro inteiro (virada de ano não se aplica aqui, mas o mês de trás sim)', () => {
     sb.movimentos = [mov({ item: 'Nov fim', dataVencimento: '2026-11-30' }), mov({ item: 'Out', dataVencimento: '2026-10-31' }), mov({ item: 'Dez', dataVencimento: '2026-12-01' })];
     render(<ContasPagar />);
-    fireEvent.change(vencimento(), { target: { value: 'mes_anterior' } });
+    escolherVenc('mes_anterior');
     expect(presente('Nov fim')).toBe(true);
     expect(presente('Out')).toBe(false);
     expect(presente('Dez')).toBe(false);
@@ -92,7 +92,7 @@ describe('opções do Vencimento', () => {
   it('Personalizado com virada de ano: 31/12 a 02/01 entra; 03/01 fica de fora', () => {
     sb.movimentos = [mov({ item: 'Fim do ano', dataVencimento: '2026-12-31' }), mov({ item: 'Ano novo', dataVencimento: '2027-01-02' }), mov({ item: 'Depois', dataVencimento: '2027-01-03' })];
     render(<ContasPagar />);
-    fireEvent.change(vencimento(), { target: { value: 'personalizado' } });
+    escolherVenc('personalizado');
     fireEvent.change(screen.getByLabelText('Vencimento de'), { target: { value: '2026-12-31' } });
     fireEvent.change(screen.getByLabelText('Vencimento até'), { target: { value: '2027-01-02' } });
     expect(presente('Fim do ano')).toBe(true);
@@ -105,7 +105,7 @@ describe('opções do Vencimento', () => {
     render(<ContasPagar />);
     expect(presente('Vencido de outubro')).toBe(false);
     clicarPagamento('Em aberto');
-    fireEvent.change(vencimento(), { target: { value: 'tudo' } });
+    escolherVenc('tudo');
     expect(presente('Vencido de outubro')).toBe(true);
     expect(presente('De dezembro')).toBe(true);
     expect(presente('Mostrando todos os vencimentos (sem limite de mês)')).toBe(true);
@@ -119,7 +119,7 @@ describe('opções do Vencimento', () => {
     ];
     render(<ContasPagar />);
     clicarPagamento('Em aberto');
-    fireEvent.change(vencimento(), { target: { value: 'tudo' } });
+    escolherVenc('tudo');
     expect(cartao('Vencido sem pagamento')).toMatch(/340,00/);
     expect(cartao('Lançamentos exibidos')).toBe('3');
   });
@@ -128,36 +128,36 @@ describe('opções do Vencimento', () => {
 describe('Vencimento = Tudo depende do status', () => {
   it('com o Pagamento em Todos, "Tudo" fica desabilitado e a dica aparece', () => {
     render(<ContasPagar />);
-    expect(opcao(vencimento(), 'tudo')!.disabled).toBe(true);
+    expect(radioVenc('tudo').disabled).toBe(true);
     expect(presente('Escolha Vencido ou Em aberto para ver todos os meses')).toBe(true);
   });
   it('com Vencidos ou Em aberto, "Tudo" fica habilitado e a dica some', () => {
     render(<ContasPagar />);
     clicarPagamento('Vencidos');
-    expect(opcao(vencimento(), 'tudo')!.disabled).toBe(false);
+    expect(radioVenc('tudo').disabled).toBe(false);
     clicarPagamento('Em aberto');
-    expect(opcao(vencimento(), 'tudo')!.disabled).toBe(false);
+    expect(radioVenc('tudo').disabled).toBe(false);
     expect(presente('Escolha Vencido ou Em aberto para ver todos os meses')).toBe(false);
   });
   it('trocar o status de Tudo para outro valor volta o Vencimento para Mês atual', () => {
     render(<ContasPagar />);
     clicarPagamento('Em aberto');
-    fireEvent.change(vencimento(), { target: { value: 'tudo' } });
+    escolherVenc('tudo');
     expect(presente('Mostrando todos os vencimentos (sem limite de mês)')).toBe(true);
     clicarPagamento('A vencer');
-    expect(vencimento().value).toBe('mes');
+    expect(valorVenc()).toBe('mes');
     expect(presente('Mostrando todos os vencimentos (sem limite de mês)')).toBe(false);
   });
   it('a consulta do Tudo leva o status ao servidor (só os não pagos)', () => {
     render(<ContasPagar />);
     clicarPagamento('Vencidos');
-    fireEvent.change(vencimento(), { target: { value: 'tudo' } });
+    escolherVenc('tudo');
     expect(sb.chaves.at(-1)).toEqual({ campo: 'dataVencimento', tudo: true, naoPagos: true });
   });
   it('sem Vencido/Em aberto, a consulta não é de Tudo', () => {
     render(<ContasPagar />);
     clicarPagamento('Em aberto');
-    fireEvent.change(vencimento(), { target: { value: 'tudo' } });
+    escolherVenc('tudo');
     clicarPagamento('Todos');
     expect(sb.chaves.at(-1)).toMatchObject({ campo: 'dataVencimento', tudo: false });
   });
@@ -190,7 +190,7 @@ describe('mês do topo e limpar filtros', () => {
     sb.movimentos = [];
     render(<ContasPagar />);
     act(() => { useStore.setState({ mesAno: '2026-10' } as any); });
-    expect(vencimento().value).toBe('personalizado');
+    expect(valorVenc()).toBe('personalizado');
     expect((screen.getByLabelText('Vencimento de') as HTMLInputElement).value).toBe('2026-10-01');
     expect((screen.getByLabelText('Vencimento até') as HTMLInputElement).value).toBe('2026-10-31');
   });
@@ -199,10 +199,10 @@ describe('mês do topo e limpar filtros', () => {
     sb.movimentos = [mov()];
     render(<ContasPagar />);
     clicarPagamento('Em aberto');
-    fireEvent.change(vencimento(), { target: { value: 'tudo' } });
+    escolherVenc('tudo');
     fireEvent.change(pagamento(), { target: { value: 'ontem' } });
     fireEvent.click(screen.getByRole('button', { name: 'Limpar tudo' }));
-    expect(vencimento().value).toBe('mes');
+    expect(valorVenc()).toBe('mes');
     expect(pagamento().value).toBe('');
     expect(tabSelecionada()).toBe('Todos');
   });

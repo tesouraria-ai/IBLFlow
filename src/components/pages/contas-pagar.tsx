@@ -15,7 +15,8 @@ import { chaveDeBusca, competenciasDaLista, DICA_TUDO_INDISPONIVEL, intervaloPag
 import { competenciaDe, formatCompetencia } from '@/lib/utils';
 import { ehRepasseSaida, formatCurrency, formatDate, movimentoPertenceEmpresa, sentidoNaEdicao } from '@/lib/utils';
 import { NovoLancamentoDialog } from './novo-lancamento-dialog';
-import { Receipt, Filter, Plus, CheckCircle, Send, Clock, Edit2, Save, X, ThumbsUp, Ban, Search, ChevronDown } from 'lucide-react';
+import { Receipt, Filter, Plus, CheckCircle, Send, Clock, Edit2, Save, X, ThumbsUp, Ban, Search, Check } from 'lucide-react';
+import { Disclosure } from '@/components/ui/disclosure';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { PagarDialog, type ResultadoPagar } from '@/components/pagar-dialog';
@@ -627,26 +628,43 @@ export function ContasPagar() {
             <input type="text" aria-label="Buscar lançamentos" placeholder="Buscar fornecedor, descrição, valor ou ID…" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="field w-full min-h-10 pl-9" />
           </div>
           <Disclosure nome="Vencimento" rotulo={<>Vencimento: {ROTULO_PERIODO[opcaoVenc]}</>}>
-            {() => (
+            {fechar => (
               <div className="w-72 max-w-[90vw] space-y-3">
-                <label className="text-sm space-y-1 block"><span>Vencimento</span>
-                  <SelectBusca value={opcaoVenc} onChange={e => escolherVencimento(e.target.value as OpcaoPeriodo)} className="field w-full" aria-label="Período de vencimento">
-                    {(Object.keys(ROTULO_PERIODO) as OpcaoPeriodo[]).map(o => <option key={o} value={o} disabled={o === 'tudo' && !tudoLiberado}>{ROTULO_PERIODO[o]}</option>)}
-                  </SelectBusca>
-                </label>
-                {opcaoVenc === 'personalizado' && <div className="flex flex-wrap gap-3">
-                  <label className="text-sm space-y-1"><span>Vencimento de</span><input type="date" value={vencDe} onChange={e => { setVencDe(e.target.value); setOpcaoVenc('personalizado'); }} className="field" aria-label="Vencimento de" /></label>
-                  <label className="text-sm space-y-1"><span>Vencimento até</span><input type="date" value={vencAte} onChange={e => { setVencAte(e.target.value); setOpcaoVenc('personalizado'); }} className="field" aria-label="Vencimento até" /></label>
+                <div role="radiogroup" aria-label="Período de vencimento" className="flex flex-col gap-0.5">
+                  {(Object.keys(ROTULO_PERIODO) as OpcaoPeriodo[]).map(o => {
+                    const desabilitada = o === 'tudo' && !tudoLiberado;
+                    return (
+                      <button key={o} type="button" role="radio" aria-checked={opcaoVenc === o} disabled={desabilitada}
+                        onClick={() => { escolherVencimento(o); if (o !== 'personalizado') fechar(); }}
+                        className={`flex h-9 w-full items-center justify-between rounded-lg px-3 text-left text-sm hover:bg-muted disabled:opacity-50 disabled:hover:bg-transparent ${opcaoVenc === o ? 'font-medium' : ''}`}>
+                        {ROTULO_PERIODO[o]}
+                        {opcaoVenc === o && <Check className="w-4 h-4 text-primary" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                {!tudoLiberado && <p className="text-xs text-muted-foreground" data-dica-tudo>{DICA_TUDO_INDISPONIVEL}</p>}
+                        {opcaoVenc === 'personalizado' && <div className="space-y-3 border-t pt-3">
+                  <div className="flex flex-wrap gap-3">
+                    <label className="text-sm space-y-1"><span>Vencimento de</span><input type="date" value={vencDe} onChange={e => { setVencDe(e.target.value); setOpcaoVenc('personalizado'); }} className="field" aria-label="Vencimento de" /></label>
+                    <label className="text-sm space-y-1"><span>Vencimento até</span><input type="date" value={vencAte} onChange={e => { setVencAte(e.target.value); setOpcaoVenc('personalizado'); }} className="field" aria-label="Vencimento até" /></label>
+                  </div>
+                  <div className="flex justify-end"><button type="button" onClick={fechar} className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">Aplicar</button></div>
                 </div>}
               </div>
             )}
           </Disclosure>
           <Disclosure nome="Situação" rotulo={<>Situação: {FILTROS_SITUACAO.find(o => o.valor === situacaoFilter)?.rotulo ?? situacaoFilter}</>}>
-            {() => (
-              <div className="w-72 max-w-[90vw]">
-                <label className="text-sm space-y-1 block"><span>Situação</span>
-                  <SelectBusca value={situacaoFilter} onChange={e => setSituacaoFilter(e.target.value)} className="field w-full" aria-label="Situação">{FILTROS_SITUACAO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</SelectBusca>
-                </label>
+            {fechar => (
+              <div role="radiogroup" aria-label="Situação" className="w-72 max-w-[90vw] flex flex-col gap-0.5">
+                {FILTROS_SITUACAO.map(o => (
+                  <button key={o.valor} type="button" role="radio" aria-checked={situacaoFilter === o.valor}
+                    onClick={() => { setSituacaoFilter(o.valor); fechar(); }}
+                    className={`flex h-9 w-full items-center justify-between rounded-lg px-3 text-left text-sm hover:bg-muted ${situacaoFilter === o.valor ? 'font-medium' : ''}`}>
+                    {o.rotulo}
+                    {situacaoFilter === o.valor && <Check className="w-4 h-4 text-primary" aria-hidden="true" />}
+                  </button>
+                ))}
               </div>
             )}
           </Disclosure>
@@ -714,7 +732,6 @@ export function ContasPagar() {
         </div>
 
         {intervaloVenc.tudo && <p className="text-xs text-amber-800 dark:text-amber-300" data-aviso-vencimento-tudo>Mostrando todos os vencimentos (sem limite de mês)</p>}
-        {!tudoLiberado && <p className="text-xs text-muted-foreground" data-dica-tudo>{DICA_TUDO_INDISPONIVEL}</p>}
         {semDataPagamento.length > 0 && <p className="text-xs text-amber-800 dark:text-amber-300" data-aviso-sem-pagamento>{avisoSemDataPagamento(semDataPagamento.length)}.</p>}
 
         {/* Filtros ativos: um chip por filtro fora do padrão; o × desfaz só aquele. */}
@@ -1009,37 +1026,6 @@ function navegarAbas(e: React.KeyboardEvent<HTMLDivElement>) {
 }
 
 // Botão que abre um painel ancorado nele (fecha com Esc e clique fora). O painel fica no DOM e só se mostra sem hidden.
-function Disclosure({ nome, rotulo, alinhar = 'esquerda', painelClassName = '', children }: {
-  nome: string; rotulo: ReactNode; alinhar?: 'esquerda' | 'direita'; painelClassName?: string; children: (fechar: () => void) => ReactNode;
-}) {
-  const [aberto, setAberto] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const gatilho = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); };
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { setAberto(false); gatilho.current?.focus(); } };
-    document.addEventListener('mousedown', fora);
-    document.addEventListener('keydown', tecla);
-    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', tecla); };
-  }, [aberto]);
-  const fechar = () => setAberto(false);
-  return (
-    <div className="relative" ref={ref}>
-      <button type="button" ref={gatilho} aria-expanded={aberto} aria-haspopup="dialog" onClick={() => setAberto(a => !a)}
-        className="inline-flex items-center gap-2 min-h-10 px-3 py-2 rounded-lg border bg-card text-sm hover:bg-muted transition-transform duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        {rotulo}
-        <ChevronDown className="w-4 h-4 opacity-60" aria-hidden="true" />
-      </button>
-      <div role="dialog" aria-label={`Opções: ${nome}`} hidden={!aberto}
-        className={`cf-painel absolute top-full mt-1 z-30 rounded-xl border bg-card shadow-lg p-4 ${alinhar === 'direita' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'} ${painelClassName}`}>
-        {children(fechar)}
-      </div>
-    </div>
-  );
-}
-
-
 // Tom do ponto por status principal (mesmo rótulo; só a apresentação muda).
 const TOM_STATUS: Record<StatusPrincipal, TomStatus> = {
   a_vencer: 'alerta', vencido: 'negativo', enviado: 'roxo', aprovado: 'roxo', recusado: 'negativo',

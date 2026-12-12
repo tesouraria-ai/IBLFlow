@@ -42,6 +42,7 @@ import { canceladaForaDosTotais, resumirMes, resumoSoPagos, type ResumoMes } fro
 import { useStore } from '@/lib/store';
 import { ContasPagar } from '@/components/pages/contas-pagar';
 import { VisaoGeral } from '@/components/pages/visao-geral';
+import { escolherVenc, valorVenc, radioVenc, escolherSit, valorSit, radioSit } from './radios-filtros-contas-pagar';
 
 (globalThis as any).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 
@@ -155,7 +156,7 @@ describe('Contas a Pagar: cancelada fora dos totais de aberto', () => {
     clicarPagamento('A vencer');
     expect(linhas().sort()).toEqual(['Próxima', 'Vence hoje']);
     clicarPagamento('Todos');
-    fireEvent.change(screen.getByLabelText('Situação'), { target: { value: 'cancelada' } });
+    escolherSit('cancelada');
     expect(linhas().sort()).toEqual(['Cancelada hoje', 'Cancelada próxima', 'Cancelada vencida']);
     expect(cartao('Lançamentos exibidos')).toBe('3');
     expect(cartao('Em aberto')).toMatch(reais('0,00'));
