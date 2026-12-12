@@ -1,4 +1,5 @@
 'use client';
+import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { IndicadorCarregamento } from '@/components/indicador-carregamento';
@@ -200,7 +201,7 @@ export function Comparativo() {
                 </Fragment>
               );
             })}
-            {comp.linhas.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Nenhum lançamento nestes meses para o filtro escolhido.</td></tr>}
+            {comp.linhas.length === 0 && <tr><td colSpan={6}><EstadoVazio titulo="Nenhum lançamento nestes meses para o filtro escolhido." /></td></tr>}
           </tbody>
           {comp.linhas.length > 0 && (
             <tfoot><tr className="border-t-2 bg-muted/30 font-semibold">

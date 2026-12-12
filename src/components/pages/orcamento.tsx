@@ -1,4 +1,5 @@
 'use client';
+import { Aviso } from '@/components/ui/aviso';
 import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
@@ -98,15 +99,15 @@ export function Orcamento() {
       </div>
 
       {c.semPlano.qtd > 0 && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-900 rounded-lg p-3 text-sm text-amber-900 dark:text-amber-200 font-medium" role="alert" data-sem-plano={c.semPlano.qtd}>
+        <Aviso tom="alerta" role="alert" data-sem-plano={c.semPlano.qtd} className="border rounded-lg p-3 text-sm font-medium">
           {avisoSemPlano(c.semPlano.qtd, c.semPlano.valor)}. Aparecem em "Sem grupo definido" como "{PLANO_VAZIO}" até o plano ser preenchido.
-        </div>
+        </Aviso>
       )}
       {fora.filter(p => p.plano !== PLANO_VAZIO).length > 0 && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-900 rounded-lg p-3 text-sm text-amber-900 dark:text-amber-200" role="alert" data-fora-estrutura={fora.length}>
+        <Aviso tom="alerta" role="alert" data-fora-estrutura={fora.length} className="border rounded-lg p-3 text-sm">
           <p className="font-medium">{avisoForaDaEstrutura(fora.filter(p => p.plano !== PLANO_VAZIO).length)}</p>
           <p className="text-xs mt-1">Aparecem no fim, em "Sem grupo definido": {fora.filter(p => p.plano !== PLANO_VAZIO).map(p => p.plano).join(', ')}. O aviso fica até o plano entrar na estrutura ou o lançamento ser reclassificado.</p>
-        </div>
+        </Aviso>
       )}
       {!analitico && <div className="flex border-b border-border gap-1 text-sm" role="tablist" aria-label="Guias do orçamento">
         {ABAS.map(([valor, rotulo]) => (
@@ -122,9 +123,9 @@ export function Orcamento() {
       {!analitico && aba === 'resumo' && (
         <div className="space-y-4">
           {empresaFiltro && (
-            <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-900 rounded-lg p-3 text-sm text-amber-900 dark:text-amber-200" role="alert" data-aviso-empresa={empresaFiltro}>
+            <Aviso tom="alerta" role="alert" data-aviso-empresa={empresaFiltro} className="border rounded-lg p-3 text-sm">
               Saldo e % executado comparam o executado de {empresaFiltro} com o orçado do grupo inteiro; "Dentro do orçado" não significa que a empresa está dentro da parte dela. O mesmo vale para a Diferença de receita (receita real de {empresaFiltro} × receita orçada do grupo).
-            </div>
+            </Aviso>
           )}
           <QuadroReceita r={c.receita} modo={modoReceita} empresa={empresaFiltro} estado={{ carregando: carregandoReceita, erro: erroReceita }} />
           <Tabela rotulo="Orçamento por plano" cabecalho={empresaFiltro ? ['Orçado (grupo)', `Executado (${empresaFiltro})`, 'Saldo', '% executado', 'Situação'] : ['Orçado', 'Executado', 'Saldo', '% executado', 'Situação']} grupos={resumoVisivel}

@@ -1,4 +1,5 @@
 'use client';
+import { Aviso } from '@/components/ui/aviso';
 import { SelectBusca } from '@/components/select-busca';
 import { contasDaConciliacao, foraDaConciliacao } from '@/lib/conta-conciliacao';
 import { IndicadorCarregamento } from '@/components/indicador-carregamento';
@@ -923,7 +924,7 @@ export function AvisoExtratoSemVinculo({ linhas }: { linhas: { id?: unknown; ite
   if (!linhas.length) return null;
   const total = linhas.reduce((soma, l) => soma + Math.abs(Number(l.valor) || 0), 0);
   return (
-    <div role="alert" className="rounded border border-amber-400 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs space-y-1" data-aviso-extrato-sem-vinculo>
+    <Aviso tom="alerta" role="alert" data-aviso-extrato-sem-vinculo className="rounded border p-3 text-xs space-y-1">
       <p className="font-semibold text-amber-900 dark:text-amber-200">
         {linhas.length} linha(s) do extrato conciliada(s) em lote/grupo sem vínculo: o valor conta duas vezes no total do mês ({formatCurrency(total)}).
       </p>
@@ -933,7 +934,7 @@ export function AvisoExtratoSemVinculo({ linhas }: { linhas: { id?: unknown; ite
           {String(l.item ?? l.id)} · {String(l.banco ?? '')} · {formatCurrency(Number(l.valor) || 0)} · conciliada em lote/grupo sem vínculo · código <span className="font-mono" data-codigo-lote>{String(l.conciliadoCom ?? '')}</span>
         </li>)}
       </ul>
-    </div>
+    </Aviso>
   );
 }
 

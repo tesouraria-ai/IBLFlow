@@ -1,4 +1,5 @@
 'use client';
+import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { useEffect, useMemo, useState } from 'react';
@@ -259,7 +260,7 @@ function Analitico({ linhas, situacao, setSituacao, socios, centros }: {
                 {COLUNAS.map(c => <td key={c.id} className={`p-2 ${c.id === 'valor' ? 'text-right font-mono whitespace-nowrap' : c.id === 'item' ? 'max-w-[280px] truncate' : 'whitespace-nowrap'}`} title={c.id === 'item' ? l.item : undefined}>{celula(l, c.id)}</td>)}
               </tr>
             ))}
-            {filtradas.length === 0 && <tr><td colSpan={COLUNAS.length} className="p-6 text-center text-muted-foreground">Nenhum lançamento para o filtro.</td></tr>}
+            {filtradas.length === 0 && <tr><td colSpan={COLUNAS.length}><EstadoVazio titulo="Nenhum lançamento para o filtro." /></td></tr>}
           </tbody>
           <tfoot className="sticky bottom-0 bg-muted"><tr className="font-semibold border-t-2">
             <td className="p-2" colSpan={8}>Total do filtro ({filtradas.length} lançamento(s))</td>

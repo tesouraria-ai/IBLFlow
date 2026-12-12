@@ -1,4 +1,5 @@
 'use client';
+import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -416,7 +417,7 @@ function Historico({ lancamentos, movimentos, fichas, nomePorId, isAdmin, onEdit
                 </td>}
               </tr>
             ))}
-            {filtrados.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">Nenhum lançamento.</td></tr>}
+            {filtrados.length === 0 && <tr><td colSpan={8}><EstadoVazio titulo="Nenhum lançamento." /></td></tr>}
           </tbody>
           <tfoot className="border-t-2 bg-muted/40" data-totais-historico>
             <tr className="font-semibold">

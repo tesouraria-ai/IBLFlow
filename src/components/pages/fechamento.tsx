@@ -1,4 +1,5 @@
 'use client';
+import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, Download, FileSpreadsheet, Loader2, RefreshCw } from 'lucide-react';
@@ -340,7 +341,7 @@ function ListaLancamentos({ titulo, subtitulo, total, linhas, colunas, linha, co
       <div className="overflow-auto max-h-[70vh]"><table className="w-full text-sm" aria-label={titulo}>
         <thead className="bg-muted text-muted-foreground sticky top-0"><tr>{colunas.map((c, i) => <th key={c} className={`py-2 px-2 font-medium whitespace-nowrap ${i === colValor ? 'text-right' : 'text-left'}`}>{c}</th>)}</tr></thead>
         <tbody>
-          {pag.itens.length === 0 && <tr><td colSpan={colunas.length} className="py-4 text-center text-xs text-muted-foreground">Nenhum lançamento.</td></tr>}
+          {pag.itens.length === 0 && <tr><td colSpan={colunas.length}><EstadoVazio titulo="Nenhum lançamento." /></td></tr>}
           {pag.itens.map((m, i) => (
             <tr key={String(m.id ?? i)} className="border-t border-border/50 hover:bg-muted/30">
               {linha(m).map((v, j) => <td key={j} className={`py-1.5 px-2 text-xs ${j === colValor ? 'text-right font-mono whitespace-nowrap' : colDatas.includes(j) ? 'whitespace-nowrap' : ''}`}>{j === colValor ? formatCurrency(Number(v)) : colDatas.includes(j) ? br(String(v)) : String(v)}</td>)}
