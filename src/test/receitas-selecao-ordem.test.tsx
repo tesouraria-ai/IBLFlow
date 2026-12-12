@@ -49,9 +49,11 @@ describe('Receitas: seleção múltipla', () => {
     expect(screen.queryByRole('toolbar', { name: 'Ações nos selecionados' })).toBeNull();
     fireEvent.click(screen.getByLabelText('Selecionar todos os visíveis'));
     const barra = screen.getByRole('toolbar', { name: 'Ações nos selecionados' });
-    expect(within(barra).getByText(/^4 selecionada\(s\) · R\$\s1\.430,00$/)).toBeTruthy();
+    expect(within(barra).getByText(/^4 selecionados/)).toBeTruthy();
+    expect(barra.querySelector('[data-resumo-selecao]')!.textContent).toMatch(/^R\$\s1\.430,00$/);
     fireEvent.click(screen.getByLabelText('Selecionar Manual A'));
-    expect(within(barra).getByText(/^3 selecionada\(s\) · R\$\s1\.380,00$/)).toBeTruthy();
+    expect(within(barra).getByText(/^3 selecionados/)).toBeTruthy();
+    expect(barra.querySelector('[data-resumo-selecao]')!.textContent).toMatch(/^R\$\s1\.380,00$/);
     fireEvent.click(within(barra).getByRole('button', { name: 'Limpar seleção' }));
     expect(screen.queryByRole('toolbar', { name: 'Ações nos selecionados' })).toBeNull();
   });
@@ -62,11 +64,12 @@ describe('Receitas: seleção múltipla', () => {
     fireEvent.click(screen.getByLabelText('Selecionar Receita lote 1'));
     const barra = screen.getByRole('toolbar', { name: 'Ações nos selecionados' });
     fireEvent.click(within(barra).getByRole('button', { name: 'Selecionar todos do filtro (130)' }));
-    expect(within(barra).getByText(/^130 selecionada\(s\) · R\$\s1\.300,00$/)).toBeTruthy();
+    expect(within(barra).getByText(/^130 selecionados/)).toBeTruthy();
+    expect(barra.querySelector('[data-resumo-selecao]')!.textContent).toMatch(/^R\$\s1\.300,00$/);
     expect(within(barra).queryByRole('button', { name: /Selecionar todos do filtro/ })).toBeNull();
     // filtro novo: só o que continua no filtro fica selecionado
     fireEvent.change(screen.getByPlaceholderText('Buscar descrição...'), { target: { value: 'Receita lote 12' } });
-    expect(within(screen.getByRole('toolbar', { name: 'Ações nos selecionados' })).getByText(/^11 selecionada\(s\)/)).toBeTruthy(); // 12, 120–129
+    expect(within(screen.getByRole('toolbar', { name: 'Ações nos selecionados' })).getByText(/^11 selecionados/)).toBeTruthy(); // 12, 120–129
   });
 
   it('"Excluir selecionados": só o administrador; a conciliada com vínculo fica de fora e aparece no aviso; quantidade e total dos que saem', async () => {

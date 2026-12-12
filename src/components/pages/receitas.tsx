@@ -53,6 +53,7 @@ import { useTiposReceita } from '@/components/resumo-por-tipo';
 import { useCanAprovar } from '@/hooks/use-can-aprovar';
 import { DescricaoResumoEmLote } from '@/components/descricao-resumo-lote';
 import { FiltroPeriodoMes } from '@/components/filtro-periodo-mes';
+import { BarraSelecao } from '@/components/ui/barra-selecao';
 import { ehMesInteiro, noPeriodo, periodoDoMes, textoPeriodo, type PeriodoMes } from '@/lib/periodo-mes';
 import { diaDaReceita } from '@/lib/tipos-receita';
 import { rotuloEstornoSisgp } from '@/lib/receitas-sisgp-sync';
@@ -434,15 +435,14 @@ export function Receitas() {
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
         <div className="flex items-center justify-end gap-2 px-3 py-2 border-b"><span className="mr-auto text-sm text-muted-foreground" data-qtd-receitas>{formatNumber(receitasOrdenadas.length)} {plural(receitasOrdenadas.length, 'receita', 'receitas')}</span><button type="button" onClick={exportarExcel} disabled={receitasOrdenadas.length === 0 || exportando} aria-label="Exportar Excel" className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted disabled:opacity-50 flex items-center gap-1.5"><Download className="w-4 h-4" /> {exportando ? 'Exportando…' : 'Exportar Excel'}</button><SeletorColunas colunas={colunasDef} ctl={colunas} /></div>
         {marcados.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b bg-primary/5" role="toolbar" aria-label="Ações nos selecionados">
-            <span className="text-sm font-medium" data-resumo-selecao>{marcados.length} selecionada(s) · {formatCurrency(totalExibido(marcados))}</span>
+          <BarraSelecao qtd={marcados.length} total={formatCurrency(totalExibido(marcados))} rotulo="Ações nos selecionados">
             {!todosDoFiltro && <button type="button" onClick={selecionarTodosDoFiltro} className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted" data-todos-do-filtro>Selecionar todos do filtro ({receitasOrdenadas.length})</button>}
             {marcados.some((m: any) => podeReceber(m)) && <button type="button" onClick={marcarRecebidas} className="text-sm px-3 py-1.5 rounded-lg border border-green-300 text-green-800 hover:bg-green-50 inline-flex items-center gap-1"><Banknote className="w-4 h-4" /> Marcar como recebidas</button>}
             {marcados.some((m: any) => podeRejeitarEmLote(m)) && <button type="button" onClick={abrirRejeicaoLote} className="text-sm px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 inline-flex items-center gap-1" data-rejeitar-lote><Ban className="w-4 h-4" /> Rejeitar selecionadas ({marcados.length})</button>}
             {isAdmin && <button type="button" onClick={() => setExcluirLote(true)} className="text-sm px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50">Excluir selecionados</button>}
             {podeResumo && <DescricaoResumoEmLote selecionados={marcados} nomes={nomesResumo} onAplicar={(id, d) => updateMovimento(id, { descricaoResumoFechamento: d } as any)} />}
             <button type="button" onClick={() => setSelecionados(new Set())} className="text-sm px-3 py-1.5 rounded-lg hover:bg-muted">Limpar seleção</button>
-          </div>
+          </BarraSelecao>
         )}
         {rejeitando && <RejeitarDialog itens={[rejeitando as any]} onCancelar={() => setRejeitandoId(null)} onConfirmar={confirmarRejeicao} />}
         {rejeitandoLote && aRejeitarLote.length > 0 && <RejeitarDialog itens={aRejeitarLote} ignorados={ignoradosLote} progresso={progressoLote ?? undefined} onCancelar={() => setRejeitandoLote(null)} onConfirmar={confirmarRejeicaoLote} />}
