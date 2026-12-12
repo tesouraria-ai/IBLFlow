@@ -404,14 +404,17 @@ tbody .cf-numero { animation: none; } /* linhas de tabela não animam */
 /* Barra de proporção (herói): a largura muda só quando o dado novo chega; sem animação de crescimento. */
 
 @media (prefers-reduced-motion: reduce) {
+  /* Só opacidade anima (fades continuam); transformações e movimentos param. */
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     animation-delay: 0ms !important;
-    transition-duration: 0.01ms !important;
+    transition-property: opacity !important;
+    transition-duration: var(--cf-dur-rapido) !important;
     transition-delay: 0ms !important;
   }
   .cf-esqueleto::after { display: none; }
+  .cf-painel:not([hidden]) { animation-duration: var(--cf-dur-medio) !important; animation-name: cf-painel-fade !important; }
 }
 
 /* Movimento reduzido: o que é só opacidade continua (fade de 200 ms); deslocamento e escala saem. */
@@ -441,3 +444,8 @@ tbody .cf-numero { animation: none; } /* linhas de tabela não animam */
   }
   .tabela .num { text-align: right; font-variant-numeric: tabular-nums; }
 }
+
+/* Elemento clicável de cartão: encolhe ao pressionar (160 ms). Não usar em linhas de tabela nem no menu lateral. */
+.pressionavel { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.pressionavel:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .pressionavel:active { transform: none; } }
