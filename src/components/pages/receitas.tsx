@@ -166,6 +166,14 @@ export function Receitas() {
     return true;
   }), [receitasSemStatus, statusFilter]);
   const filtrosAtivosReceitas = (planoFiltro !== 'Todos' ? 1 : 0) + (filialFiltro !== 'Todas' ? 1 : 0) + (contaFiltro !== 'Todas' ? 1 : 0) + (podeResumo && resumoFiltro !== 'Todos' ? 1 : 0);
+  // Etiquetas dos filtros ativos (× remove um; "Limpar tudo" zera os da linha e de Mais filtros; o status e o período ficam).
+  const chipsReceitas: { chave: string; rotulo: string; valor: string; limpar: () => void }[] = [];
+  if (searchTerm) chipsReceitas.push({ chave: 'busca', rotulo: 'Busca', valor: searchTerm, limpar: () => setSearchTerm('') });
+  if (planoFiltro !== 'Todos') chipsReceitas.push({ chave: 'plano', rotulo: 'Plano', valor: planoFiltro, limpar: () => setPlanoFiltro('Todos') });
+  if (filialFiltro !== 'Todas') chipsReceitas.push({ chave: 'filial', rotulo: 'Filial', valor: filialFiltro, limpar: () => setFilialFiltro('Todas') });
+  if (contaFiltro !== 'Todas') chipsReceitas.push({ chave: 'conta', rotulo: 'Conta', valor: contasFiltro.find(b => String(b.id) === contaFiltro)?.nome ?? contaFiltro, limpar: () => setContaFiltro('Todas') });
+  if (podeResumo && resumoFiltro !== 'Todos') chipsReceitas.push({ chave: 'resumo', rotulo: 'Resumo', valor: resumoFiltro === 'Sim' ? 'Entra no resumo' : 'Não entra', limpar: () => setResumoFiltro('Todos') });
+  const limparFiltrosReceitas = () => { setSearchTerm(''); setPlanoFiltro('Todos'); setFilialFiltro('Todas'); setContaFiltro('Todas'); setResumoFiltro('Todos'); };
   // Cartões de status: quantidade e valor de cada um, respeitando os demais filtros.
   // Recebidas, Previstas e Todas seguem os totais do período (fora dos totais não entra); Canceladas e Rejeitadas somam tudo.
   const cartoesStatus = useMemo(() => {
@@ -468,6 +476,19 @@ export function Receitas() {
           )}
         </Disclosure>
       </div>
+      {chipsReceitas.length > 0 && (
+        <div role="group" aria-label="Filtros ativos" className="flex flex-wrap items-center gap-2" data-chips-receitas>
+          {chipsReceitas.map(c => (
+            <span key={c.chave} className="inline-flex items-center gap-1 max-w-full rounded-full border bg-muted/50 pl-3 pr-1 text-xs">
+              <span className="break-words py-2">{c.rotulo}: <strong className="font-semibold">{c.valor}</strong></span>
+              <button type="button" onClick={c.limpar} aria-label={`Remover filtro ${c.rotulo}`} className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+          <button type="button" onClick={limparFiltrosReceitas} className="min-h-10 px-3 rounded-lg text-sm underline underline-offset-2 hover:bg-muted">Limpar tudo</button>
+        </div>
+      )}
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
         <div className="flex items-center justify-end gap-2 px-3 py-2 border-b"><span className="mr-auto text-sm text-muted-foreground" data-qtd-receitas>{formatNumber(receitasOrdenadas.length)} {plural(receitasOrdenadas.length, 'receita', 'receitas')}</span><button type="button" onClick={exportarExcel} disabled={receitasOrdenadas.length === 0 || exportando} aria-label="Exportar Excel" className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted disabled:opacity-50 flex items-center gap-1.5"><Download className="w-4 h-4" /> {exportando ? 'Exportando…' : 'Exportar Excel'}</button><SeletorColunas colunas={colunasDef} ctl={colunas} /></div>
         {marcados.length > 0 && (
