@@ -1,7 +1,8 @@
 'use client';
 import { SelectBusca } from '@/components/select-busca';
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Check, FilePlus2, Scale } from 'lucide-react';
+import { AlertTriangle, Check, FilePlus2 } from 'lucide-react';
+import { BarraSelecao } from '@/components/ui/barra-selecao';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import type { PlanoContas } from '@/lib/types';
 import {
@@ -10,37 +11,39 @@ import {
 } from '@/lib/conciliacao-regras';
 
 /** Quadro da seleção: quantidade e total de cada lado, diferença (Banco − Interno), bloqueio de data e ações. */
-export function QuadroSelecao({ totais, bloqueio, onConciliar, onCriar, onAjustarData, podeCriar }: {
+export function QuadroSelecao({ totais, bloqueio, onConciliar, onCriar, onAjustarData, onLimpar, podeCriar }: {
   totais: TotaisSelecao; bloqueio: Bloqueio | null; podeCriar: boolean;
-  onConciliar: () => void; onCriar: () => void; onAjustarData: () => void;
+  onConciliar: () => void; onCriar: () => void; onAjustarData: () => void; onLimpar?: () => void;
 }) {
   const algo = totais.qtdBanco + totais.qtdInterno > 0;
   const zero = totais.diferenca === 0;
   return (
-    <div className="bg-card rounded-xl border shadow-sm p-3 flex flex-wrap items-center gap-x-6 gap-y-2" aria-label="Seleção e diferença">
-      <Scale className="w-4 h-4 text-primary" />
-      <span className="text-sm" data-sel-banco>Banco: <strong>{totais.qtdBanco}</strong> marcada(s) · <span className="font-mono">{formatCurrency(totais.totalBanco)}</span></span>
-      <span className="text-sm" data-sel-interno>Interno: <strong>{totais.qtdInterno}</strong> marcado(s) · <span className="font-mono">{formatCurrency(totais.totalInterno)}</span></span>
-      <span className="text-sm" data-diferenca>Diferença (Banco − Interno): <strong className={`font-mono ${zero ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>{formatCurrency(totais.diferenca)}</strong></span>
-      <div className="flex gap-2 ml-auto flex-wrap">
+    <>
+      <BarraSelecao qtd={totais.qtdBanco + totais.qtdInterno} rotulo="Seleção e diferença">
+        <span className="mr-2 flex flex-wrap items-center gap-x-3 text-sm" aria-label="Totais da seleção">
+          <span data-sel-banco>Extrato <span className="font-mono tabular-nums">{formatCurrency(totais.totalBanco)}</span></span>
+          <span data-sel-interno>App <span className="font-mono tabular-nums">{formatCurrency(totais.totalInterno)}</span></span>
+          <span data-diferenca-bloco>diferença <strong data-diferenca className={`font-mono tabular-nums ${zero ? 'text-positivo' : 'text-alerta'}`}>{formatCurrency(totais.diferenca)}</strong></span>
+        </span>
+        {onLimpar && <button type="button" onClick={onLimpar} disabled={!algo} className="rounded-lg border px-3 py-1.5 text-sm">Limpar seleção</button>}
         <button type="button" onClick={onConciliar} disabled={!totais.qtdBanco || !totais.qtdInterno || !!bloqueio}
-          className="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground"
           title={zero ? 'Diferença zero: concilia direto' : 'Diferença diferente de zero: pede o motivo'}>
-          <Check className="w-4 h-4" /> {zero ? 'Conciliar' : 'Conciliar com diferença'}
+          <Check className="w-4 h-4" /> Conciliar {totais.qtdBanco} × {totais.qtdInterno}
         </button>
         <button type="button" onClick={onCriar} disabled={!podeCriar}
-          className="flex items-center gap-1.5 border border-primary text-primary px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
           title="Para linhas do banco sem lançamento interno: cria o lançamento e concilia">
           <FilePlus2 className="w-4 h-4" /> Criar lançamento e conciliar ({totais.qtdBanco})
         </button>
-      </div>
+      </BarraSelecao>
       {algo && bloqueio && (
-        <div className="basis-full bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg p-2 text-sm text-red-800 dark:text-red-300 flex flex-wrap items-center gap-2" role="alert">
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" role="alert">
           <AlertTriangle className="w-4 h-4" /> <span data-bloqueio={bloqueio.tipo}>{bloqueio.mensagem}</span>
-          {bloqueio.dataExtrato && <button type="button" onClick={onAjustarData} className="ml-auto px-3 py-1 rounded-lg border border-red-300 text-xs font-medium hover:bg-red-100 dark:hover:bg-red-900">Ajustar data de pagamento</button>}
+          {bloqueio.dataExtrato && <button type="button" onClick={onAjustarData} className="ml-auto rounded-lg border border-red-300 px-3 py-1 text-xs font-medium hover:bg-red-100 dark:hover:bg-red-900">Ajustar data de pagamento</button>}
         </div>
       )}
-    </div>
+    </>
   );
 }
 

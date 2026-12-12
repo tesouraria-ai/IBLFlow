@@ -1,6 +1,7 @@
 'use client';
 import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { Aviso } from '@/components/ui/aviso';
+import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { StatusPonto, type TomStatus } from '@/components/ui/status-ponto';
 import { SelectBusca } from '@/components/select-busca';
 import { contasDaConciliacao, foraDaConciliacao } from '@/lib/conta-conciliacao';
@@ -440,6 +441,7 @@ export function Conciliacao() {
     toast.success(`Conciliado: ${plano.totais.qtdBanco} do banco × ${plano.totais.qtdInterno} interno(s)${plano.novos.length ? ' + ajuste criado' : ''}.`);
     setMarcadosBanco(new Set()); setMarcadosInterno(new Set()); setSelectedBanco(null); setSelectedInterno(null); setDialogoDif(null);
   };
+  const limparSelecao = () => { setMarcadosBanco(new Set()); setMarcadosInterno(new Set()); setSelectedBanco(null); setSelectedInterno(null); };
   const iniciarConciliacao = (banco: any[], internos: any[]) => {
     const bloqueio = bloqueioDeData(internos, banco);
     if (bloqueio) { toast.error(bloqueio.mensagem); return; }
@@ -708,7 +710,7 @@ export function Conciliacao() {
           </SelectBusca>
         </label>
         <SeletorDataReferencia />
-        {internas.size > 0 && <div className="text-xs text-slate-600 rounded-lg bg-slate-50 border px-3 py-2">Transferências entre contas: {internas.size / 2} par(es) · {formatCurrency(totalTransferencias)} (se anulam no grupo)</div>}
+        {internas.size > 0 && <Aviso tom="info" className="text-xs">Transferências entre contas: {internas.size / 2} par(es) · {formatCurrency(totalTransferencias)} (se anulam no grupo)</Aviso>}
       </div>
 
       <ParesSugeridos pares={pares} duplicatas={duplicatas} isAdmin={isAdmin} aprovar={aprovarPares} mes={prefixoMes} />
@@ -765,7 +767,7 @@ export function Conciliacao() {
       )}
 
       <QuadroSelecao totais={totaisSel} bloqueio={bloqueioSel} podeCriar={selBanco.length > 0 && selInterno.length === 0}
-        onConciliar={() => iniciarConciliacao(selBanco, selInterno)} onCriar={abrirCriar} onAjustarData={ajustarData} />
+        onConciliar={() => iniciarConciliacao(selBanco, selInterno)} onCriar={abrirCriar} onAjustarData={ajustarData} onLimpar={limparSelecao} />
       {emAbertoForaQtd > 0 && <p className="text-xs text-muted-foreground">{formatNumber(emAbertoForaQtd)} lançamento(s) em aberto (sem data de pagamento, não enviados nem aprovados) ficam fora da conciliação; seguem em Contas a Pagar e no Calendário.</p>}
       {dialogoDif && <DialogoDiferenca totais={totaisSelecao(dialogoDif.banco, dialogoDif.internos)} umParaUm={dialogoDif.banco.length === 1 && dialogoDif.internos.length === 1}
         internos={dialogoDif.internos.map((m: any) => ({ id: String(m.id), item: String(m.item ?? m.id), valor: valorLancamento(m) }))} isAdmin={isAdmin}
@@ -797,7 +799,7 @@ export function Conciliacao() {
                   </tr>
                 ))}
                 {ladoBanco.length > limiteBanco && <tr><td colSpan={5} className="py-2 text-center"><button type="button" onClick={() => setLimiteBanco(l => l + LINHAS_POR_VEZ)} className="text-xs text-primary hover:underline">Mostrando {formatNumber(limiteBanco)} de {formatNumber(ladoBanco.length)} · mostrar mais {formatNumber(Math.min(LINHAS_POR_VEZ, ladoBanco.length - limiteBanco))}</button></td></tr>}
-                {ladoBanco.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-muted-foreground">Nenhum movimento pendente</td></tr>}
+                {ladoBanco.length === 0 && <tr><td colSpan={5} className="p-0"><EstadoVazio tudoCerto titulo={contaFiltro === 'Todas' ? 'Tudo conciliado neste mês' : `Tudo conciliado nesta conta`} texto="Nenhum movimento do extrato pendente." className="py-6" /></td></tr>}
               </tbody>
             </table>
           </div>
@@ -1014,7 +1016,7 @@ function PainelGruposConciliados({ grupos, onAbrirLancamento, onAbrirExtrato, is
   const sinal = (v: number) => <span className={v >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}>{formatCurrency(v)}</span>;
   return (
     <section id="painel-grupos-conciliados" aria-label="Grupos conciliados" className="bg-card rounded-xl border shadow-sm overflow-hidden">
-      <div className="px-4 py-2.5 border-b bg-green-50 dark:bg-green-950/30">
+      <div className="px-4 py-2.5 border-b bg-muted/30">
         <h3 className="text-sm font-semibold text-green-800 dark:text-green-300">Grupos conciliados ({formatNumber(grupos.length)})</h3>
         <p className="text-xs text-muted-foreground">Conciliações feitas na tela (CONC-…): vários lançamentos ligados a linha(s) do extrato. Valor do extrato = valor original da linha do banco.</p>
       </div>
