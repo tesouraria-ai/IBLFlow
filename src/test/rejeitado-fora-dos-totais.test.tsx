@@ -122,21 +122,22 @@ describe('regra', () => {
 describe('tela Receitas', () => {
   const cartao = (rotulo: string) => within(document.querySelector('[data-cartoes]') as HTMLElement).getByText(rotulo).nextElementSibling!.textContent!.replace(/\s/g, ' ');
   const linha = (item: string) => [...document.querySelectorAll('tbody tr')].find(tr => tr.textContent!.includes(item)) as HTMLElement | undefined;
-  const filtroStatus = () => screen.getAllByRole('combobox').find(s => [...(s as HTMLSelectElement).options].some(o => o.value === 'Rejeitadas')) as HTMLSelectElement;
+  // Cartões de status (role=tab): clicar troca o filtro; 'Todos' é o cartão 'Todas'.
+  const filtrarPor = (valor: string) => fireEvent.click(within(document.querySelector('[data-cartoes]') as HTMLElement).getByRole('tab', { name: new RegExp('^' + (valor === 'Todos' ? 'Todas' : valor)) }));
 
   it('rejeitada com dataPagamento não aparece como recebida nem soma; só no filtro "Rejeitadas", com o rótulo', () => {
     semear([rec({ id: 'ok', item: 'Recebida OK', dataPagamento: '2026-11-10', valor: 100 }), rec({ id: 'prev', item: 'Prevista OK', valor: 40 }), rejeitada({ id: 'rej', item: 'Rejeitada X', valor: 900 })]);
     render(<Receitas />);
     expect(linha('Rejeitada X')).toBeUndefined();                               // fora de "Todos"
-    expect(cartao('Recebidas/extrato')).toMatch(/R\$ 100,00/);
+    expect(cartao('Recebidas')).toMatch(/R\$ 100,00/);
     expect(cartao('Previstas')).toMatch(/R\$ 40,00/);
-    expect(cartao('Total do período')).toMatch(/R\$ 140,00/);
-    fireEvent.change(filtroStatus(), { target: { value: 'Rejeitadas' } });
+    expect(cartao('Todas')).toMatch(/R\$ 140,00/);
+    filtrarPor('Rejeitadas');
     expect(linha('Rejeitada X')!.querySelector('[data-status-rejeitada]')!.textContent).toBe('Rejeitada');
     expect(linha('Recebida OK')).toBeUndefined();
-    expect(cartao('Recebidas/extrato')).toMatch(/R\$ 0,00/);                   // a rejeitada não soma nem no filtro
-    expect(cartao('Total do período')).toMatch(/R\$ 0,00/);
-    fireEvent.change(filtroStatus(), { target: { value: 'Recebidas' } });
+    expect(cartao('Recebidas')).toMatch(/R\$ 100,00/);                 // a rejeitada não soma; cada cartão ignora o próprio filtro
+    expect(cartao('Todas')).toMatch(/R\$ 140,00/);
+    filtrarPor('Recebidas');
     expect(linha('Rejeitada X')).toBeUndefined();
   });
 
@@ -152,14 +153,14 @@ describe('tela Receitas', () => {
     expect(dadosDe('r1')).toMatchObject({ motivoRejeicao: 'Cliente cancelou', rejeitadoPor: 'Ana Teste', dataPagamento: '2026-11-10' });
     expect(dadosDe('r1').rejeitadoEm).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     await waitFor(() => expect(linha('Mensalidade Y')).toBeUndefined());       // saiu de "Todos"
-    expect(cartao('Total do período')).toMatch(/R\$ 0,00/);
-    fireEvent.change(filtroStatus(), { target: { value: 'Rejeitadas' } });
+    expect(cartao('Todas')).toMatch(/R\$ 0,00/);
+    filtrarPor('Rejeitadas');
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer rejeição de Mensalidade Y' }));
     await waitFor(() => expect(dadosDe('r1').status).toBe('pendente'));
     expect(dadosDe('r1').motivoRejeicao).toBeUndefined();
-    fireEvent.change(filtroStatus(), { target: { value: 'Todos' } });
+    filtrarPor('Todos');
     await waitFor(() => expect(linha('Mensalidade Y')!.textContent).toContain('Recebida'));
-    expect(cartao('Recebidas/extrato')).toMatch(/R\$ 70,00/);
+    expect(cartao('Recebidas')).toMatch(/R\$ 70,00/);
   });
 
   it('rejeitar selecionadas em lote: só os pendentes saem (um motivo); o parcial é pulado e avisado; a seleção é limpa', async () => {
