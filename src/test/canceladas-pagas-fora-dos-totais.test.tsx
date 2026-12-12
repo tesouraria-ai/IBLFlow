@@ -35,7 +35,8 @@ const mov = (x: Record<string, unknown> = {}): Movimento => ({
   banco: 'BB 1234-5', centroCusto: '', competencia: '2026-11', filial: 'Filial - X', valor: 100, dataLancamento: '2026-11-05',
   dataVencimento: '2026-11-05', dataPagamento: '2026-11-05', status: 'pendente', origem: 'manual', empresaNome: 'ALFA', lote: 'L', ...x,
 } as Movimento);
-const cartao = (rotulo: string) => [...document.querySelectorAll('[data-cartoes] p')].find(p => p.textContent === rotulo)!.parentElement!.querySelector('p:last-child')!.textContent;
+// Cartões de status de Receitas: rótulo e valor são spans irmãos dentro de [data-cartoes].
+const cartao = (rotulo: string) => [...document.querySelectorAll('[data-cartoes] span')].find(p => p.textContent === rotulo)!.nextElementSibling!.textContent;
 const ROTULO_CARTAO: Record<string, string> = { 'Vencido sem pagamento': 'Vencidos', 'Pago (não conciliado)': 'Pagos não conciliados' };
 const cartaoPagar = (rotulo: string) => rotulo === 'Lançamentos exibidos'
   ? document.querySelector('[data-qtd-lancamentos]')!.textContent
