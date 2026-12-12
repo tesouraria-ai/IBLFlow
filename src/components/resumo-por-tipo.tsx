@@ -1,3 +1,4 @@
+import { Aviso } from '@/components/ui/aviso';
 'use client';
 import { SelectBusca } from '@/components/select-busca';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -131,6 +132,7 @@ export function ResumoPorTipo({ periodo: periodoExterno, onPeriodo }: { periodo?
       </div>
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
+        <h3 className="text-base font-semibold px-4 pt-3 pb-2">Dia × tipo</h3>
         <div className="overflow-auto max-h-[70vh]" data-tabela="resumo-tipo">
           <table className="w-full text-sm" aria-label="Receitas por dia e tipo">
             <thead className="bg-muted sticky top-0 z-10">
@@ -150,8 +152,8 @@ export function ResumoPorTipo({ periodo: periodoExterno, onPeriodo }: { periodo?
                 return (
                   <Fragment key={l.data}>
                   <tr data-fora-do-mes={fora || undefined} data-dia={l.data} onClick={abat > 0 ? alternar : undefined}
-                    className={`border-t border-border/50 ${fora ? 'bg-amber-50 dark:bg-amber-950/30' : 'hover:bg-muted/30'} ${abat > 0 ? 'cursor-pointer' : ''}`}>
-                    <td className={`py-1.5 px-2 text-xs whitespace-nowrap sticky left-0 ${fora ? 'bg-amber-50 dark:bg-amber-950/30' : 'bg-card'}`}>
+                    className={`border-t border-border/50 ${fora ? 'italic text-muted-foreground' : 'hover:bg-muted/30'} ${abat > 0 ? 'cursor-pointer' : ''}`}>
+                    <td className="py-1.5 px-2 text-xs whitespace-nowrap sticky left-0 bg-card">
                       {fmtDia(l.data)}{fora && <span className="ml-1.5 text-[10px] uppercase text-amber-800 dark:text-amber-300">{l.foraDoMes === 'proximo' ? 'próximo mês' : 'mês anterior'}</span>}
                     </td>
                     {resumo.colunas.map(c => (c === colRetorno && abat > 0
@@ -163,7 +165,7 @@ export function ResumoPorTipo({ periodo: periodoExterno, onPeriodo }: { periodo?
                     <td className={`${td} font-semibold`}>{valorOuTraco(l.total)}</td>
                   </tr>
                   {aberto && (
-                    <tr data-detalhe-dia={l.data} className="bg-amber-50/60 dark:bg-amber-950/20">
+                    <tr data-detalhe-dia={l.data} className="bg-muted/40">
                       <td colSpan={resumo.colunas.length + 2} className="px-4 py-2">
                         <LinhaOriginal original={cent((l.valores[colRetorno!] ?? 0) + abat)} abatido={abat} />
                         <table className="mt-1 text-xs" aria-label={`Abatimento de ${ddmm(l.data)}`}>
@@ -201,7 +203,8 @@ export function ResumoPorTipo({ periodo: periodoExterno, onPeriodo }: { periodo?
           </p>
         )}
         {semRetorno.length > 0 && (
-          <div className="border-t px-4 py-3 bg-amber-50 dark:bg-amber-950/30" data-sem-retorno>
+          <Aviso tom="alerta" data-sem-retorno className="rounded-none border-x-0 border-b-0">
+            <div className="space-y-1">
             <p className="text-sm font-medium text-amber-900 dark:text-amber-200">Depósitos via boleto sem Retorno no dia · {formatCurrency(semRetorno.reduce((s, a) => s + a.restante, 0))}</p>
             <p className="text-xs text-muted-foreground mb-1.5">Não foram descontados: a empresa não teve Retorno no dia do depósito nem nos 5 dias seguintes (ou o desconto cai no mês seguinte). Confira.</p>
             <ul className="text-xs space-y-0.5">
@@ -213,11 +216,12 @@ export function ResumoPorTipo({ periodo: periodoExterno, onPeriodo }: { periodo?
               ))}
             </ul>
           </div>
+          </Aviso>
         )}
       </div>
 
       <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
-        <h3 className="font-display font-semibold px-4 pt-3 pb-2">Resumo por empresa · {modoCompetencia ? 'Competência' : 'Caixa'} {formatCompetencia(mesAno)} · {textoPeriodo(periodo)}</h3>
+        <h3 className="text-base font-semibold px-4 pt-3 pb-2">Resumo por empresa · {modoCompetencia ? 'Competência' : 'Caixa'} {formatCompetencia(mesAno)} · {textoPeriodo(periodo)}</h3>
         <div className="overflow-auto" data-tabela="resumo-empresa">
           <table className="w-full text-sm" aria-label="Receitas por empresa e tipo">
             <thead className="bg-muted">
@@ -247,7 +251,7 @@ export function ResumoPorTipo({ periodo: periodoExterno, onPeriodo }: { periodo?
                     <td className={`${td} font-semibold`}>{valorOuTraco(e.total)}</td>
                   </tr>
                   {aberto && (
-                    <tr data-detalhe-empresa={e.empresa} className="bg-amber-50/60 dark:bg-amber-950/20">
+                    <tr data-detalhe-empresa={e.empresa} className="bg-muted/40">
                       <td colSpan={resumoEmpresas.colunas.length + 2} className="px-4 py-2">
                         <LinhaOriginal original={cent((e.valores[colRetornoEmp!] ?? 0) + abat)} abatido={abat} />
                         <table className="mt-1 text-xs" aria-label={`Abatimento de ${e.empresa}`}>
