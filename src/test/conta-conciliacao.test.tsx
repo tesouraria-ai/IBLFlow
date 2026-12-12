@@ -109,10 +109,10 @@ describe('telas', () => {
   it('Conciliação: a lista de contas não tem a conta fora da conciliação', () => {
     useStore.setState({ mesAno: '2026-11', empresaSelecionada: 'Todas', dataReferencia: 'pagamento', planoDespesas: [], planoReceitas: [], empresas: [], bancos: CONTAS } as any);
     render(<Conciliacao />);
-    const select = screen.getAllByRole('combobox').find(s => [...(s as HTMLSelectElement).options].some(o => o.textContent === 'Todas as contas')) as HTMLSelectElement;
-    const opcoes = [...select.options].map(o => o.value);
-    expect(opcoes).toContain('PARAGOMINAS (IBL) / 14455-0');
-    expect(opcoes).not.toContain('TAILANDIA (IBL) / 22222-2');
+    const grupo = screen.getByRole('group', { name: 'Conta' });
+    const opcoes = within(grupo).getAllByRole('button').map(b => b.textContent ?? '');
+    expect(opcoes.some(t => t.startsWith('PARAGOMINAS (IBL) / 14455-0'))).toBe(true);
+    expect(opcoes.some(t => t.startsWith('TAILANDIA (IBL) / 22222-2'))).toBe(false);
   });
 
   it('Contas Bancárias: coluna e filtro "Conciliação"; filtrar IBL NET, selecionar todas e tirar da conciliação', async () => {

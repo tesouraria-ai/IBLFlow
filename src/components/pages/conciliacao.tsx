@@ -202,15 +202,18 @@ export function Conciliacao() {
   const prefixoMes = `${ano}-${String(mes).padStart(2, '0')}`;
   // Filtros da tela (mês, dia, conta e empresa): os mesmos para as listas e para o painel de grupos conciliados.
   const fora = useMemo(() => foraDaConciliacao((bancos ?? []) as any[]), [bancos]);
-  const naVisao = useMemo(() => (m: any) => {
+  const naVisaoMes = useMemo(() => (m: any) => {
     const data = dataDeReferencia(m, dataReferencia);
     if (!data.startsWith(prefixoMes)) return false;
     if (diaFiltro && data !== `${prefixoMes}-${diaFiltro}`) return false;
-    if (contaFiltro !== 'Todas' && !mesmaConta(m?.banco, contaFiltro)) return false;
     // Contas fora da conciliação (Contas Bancárias → "Entra na conciliação") não aparecem nesta tela.
     if (fora(m?.banco)) return false;
     return movimentoPertenceEmpresa(m, empresaDaVisao);
-  }, [prefixoMes, empresaDaVisao, dataReferencia, diaFiltro, contaFiltro, fora]);
+  }, [prefixoMes, empresaDaVisao, dataReferencia, diaFiltro, fora]);
+  const naVisao = useMemo(() => (m: any) => {
+    if (contaFiltro !== 'Todas' && !mesmaConta(m?.banco, contaFiltro)) return false;
+    return naVisaoMes(m);
+  }, [naVisaoMes, contaFiltro]);
   const filtered = useMemo(() => {
     return movimentos.filter((m: any) => {
       if (!Number.isFinite(Number(m?.valor)) || Math.abs(Number(m?.valor)) === 0) return false;
@@ -274,6 +277,20 @@ export function Conciliacao() {
   const emAbertoForaQtd = pendentes.filter((m: any) => m?.origem !== 'extrato').length - ladoInterno.length;
 
   const totalBanco = ladoBanco.reduce((s: number, m: any) => s + (isReceita(m) ? valorLancamento(m) : -valorLancamento(m)), 0);
+  const totalConciliacao = conciliados.length + pendentes.length;
+  const pctConciliado = totalConciliacao ? Math.round((conciliados.length / totalConciliacao) * 100) : 0;
+  // Contagem de pendentes por conta (mês, dia e empresa da tela; sem o filtro de conta, para os chips de todas as contas).
+  const pendentesPorConta = useMemo(() => {
+    const r = new Map<string, number>();
+    for (const m of movimentos as any[]) {
+      if (!Number.isFinite(Number(m?.valor)) || Math.abs(Number(m?.valor)) === 0) continue;
+      if (ehVinculoDeExtrato(m) || !naVisaoMes(m)) continue;
+      if (m?.status !== 'pendente' && m?.status !== 'parcial') continue;
+      r.set('Todas', (r.get('Todas') ?? 0) + 1);
+      for (const c of contasOpcoes) if (mesmaConta(m?.banco, c)) r.set(c, (r.get(c) ?? 0) + 1);
+    }
+    return r;
+  }, [movimentos, naVisaoMes, contasOpcoes]);
   const totalInterno = ladoInterno.reduce((s: number, m: any) => s + (isReceita(m) ? valorLancamento(m) : -valorLancamento(m)), 0);
 
   // Log (atividades): despesa conciliada sem aprovação no app ganhou a origem "Aprovação pela conciliação" (vincularExtrato).
@@ -623,6 +640,14 @@ export function Conciliacao() {
         </div>
       ) : (
       <div role="tabpanel" id="painel-conciliacao-conciliar" aria-labelledby="aba-conciliacao-conciliar" className="space-y-6">
+      {/* Progresso da conta selecionada (contagens da própria tela) */}
+      <div className="space-y-1.5" data-progresso-conciliacao>
+        <p className="text-sm"><span className="font-medium">{contaFiltro === 'Todas' ? 'Todas as contas' : contaFiltro}</span> · <span className="tabular-nums text-muted-foreground">{pctConciliado}% conciliado</span></p>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Progresso da conciliação" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctConciliado}>
+          <div className="h-full rounded-full bg-positivo transition-[width] duration-300" style={{ width: `${pctConciliado}%` }} />
+        </div>
+      </div>
+
       {/* Resumo */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-amber-50 rounded-lg p-3 border border-amber-200 shadow-sm">
@@ -650,10 +675,20 @@ export function Conciliacao() {
       {verGrupos && <PainelGruposConciliados grupos={grupos} onAbrirLancamento={abrirEdicao} onAbrirExtrato={abrirDetalheExtrato} isAdmin={isAdmin} />}
 
       {/* Filtros: conta, dia e data de referência */}
+      <div role="group" aria-label="Conta" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {['Todas', ...contasOpcoes].map(nome => {
+          const ativa = contaFiltro === nome;
+          const qtd = pendentesPorConta.get(nome) ?? 0;
+          return (
+            <button key={nome} type="button" aria-pressed={ativa} onClick={() => setContaFiltro(nome)}
+              className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition ${ativa ? 'border-grafite bg-card font-medium text-foreground shadow-sm' : 'border-border bg-transparent text-muted-foreground hover:text-foreground'}`}>
+              {nome === 'Todas' ? 'Todas as contas' : nome}
+              <span className="tabular-nums text-xs text-muted-foreground" data-pendentes-conta>{qtd} pend.</span>
+            </button>
+          );
+        })}
+      </div>
       <div className="bg-card rounded-xl border shadow-sm p-4 flex flex-wrap items-end gap-4">
-        <label className="text-sm space-y-1"><span className="block">Conta</span>
-          <SelectBusca value={contaFiltro} onChange={e => setContaFiltro(e.target.value)} className="field min-w-[240px]"><option value="Todas">Todas as contas</option>{contasOpcoes.map(c => <option key={c} value={c}>{c}</option>)}</SelectBusca>
-        </label>
         <label className="text-sm flex items-center gap-2 pb-2" data-filtro-sem-classificacao>
           <input type="checkbox" checked={soSemClassificacao} onChange={e => setSoSemClassificacao(e.target.checked)} aria-label="Sem classificação" />
           Sem classificação

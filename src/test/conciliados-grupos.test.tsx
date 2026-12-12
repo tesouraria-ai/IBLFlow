@@ -110,7 +110,7 @@ describe('Conciliação · painel de grupos conciliados', () => {
 
   it('respeita o filtro de conta da tela', () => {
     render(<Conciliacao />);
-    fireEvent.change(screen.getAllByRole('combobox').find(s => [...(s as HTMLSelectElement).options].some(o => o.value === CONTA_B))!, { target: { value: CONTA_B } });
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${CONTA_B.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\b`) }));
     fireEvent.click(screen.getByRole('button', { name: /^Ver grupos/ }));
     expect([...document.querySelectorAll('[data-grupo]')].map(e => e.getAttribute('data-grupo'))).toEqual(['CONC-300']);
   });
