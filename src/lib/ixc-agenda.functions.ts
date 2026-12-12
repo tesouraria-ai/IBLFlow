@@ -11,7 +11,7 @@ import { RECURSO } from './ixc-campos';
 import type { Buscar, Env } from './ixc';
 import { ehContaFicha } from './socios';
 import { isoBrasilia } from './painel-agenda';
-import { ACESSOS_AGENDA, HISTORICO_AGENDA, ORIGEM_MANUAL, POR_AGENDA, PRAZO_EXECUCAO_MS, TIPO_AGENDA, TIPO_AGENDA_RECEITAS, TIPO_EXECUCAO, contarGravadas, type ReceitasExecucao, type RegistroExecucao, type StatusAgenda, type TemposExecucao } from './ixc-agenda';
+import { ACESSOS_AGENDA, HISTORICO_AGENDA, ORIGEM_MANUAL, POR_AGENDA, PRAZO_EXECUCAO_MS, TIPO_AGENDA, TIPO_AGENDA_RECEITAS, TIPO_EXECUCAO, contarGravadas, type ReceitasExecucao, type ResumoAtualizacao, type RegistroExecucao, type StatusAgenda, type TemposExecucao } from './ixc-agenda';
 
 type Db = any;
 /** Mensagem da trava (comTrava): quando a trava está ocupada, a execução sai sem fazer nada. */
@@ -167,11 +167,13 @@ export async function executarSincronizacaoAutomatica(db: Db, acesso: AcessoChav
   }
 }
 
-/** "Atualizar agora" (admin): a MESMA execução da agendada, sem prévia, em segundo plano no servidor. Respeita os
- *  interruptores (despesas e recebimentos), a pausa e as travas. Só inicia se a trava do acesso estiver livre: o
- *  retorno 'iniciada' traz o horário em que começou (o registro no histórico sai com esse mesmo início). */
+/** "Atualizar agora" (admin): a MESMA execução da agendada, sem prévia. Respeita os interruptores (despesas e
+ *  recebimentos), a pausa e as travas. A função espera a execução terminar e devolve o resultado ao botão: a função de
+ *  servidor não pode responder antes, senão o runtime encerra o trabalho pendente (sem registro e com a trava presa).
+ *  A trava é sempre liberada (finally); uma falha inesperada grava um registro com status "erro" no histórico. */
 export type RetornoAtualizacao =
-  | { status: 'iniciada'; iniciadoEm: string }
+  | { status: 'concluida'; iniciadoEm: string; resumo: ResumoAtualizacao }
+  | { status: 'erro'; iniciadoEm: string; erro: string }
   | { status: 'desligada' | 'pausada'; iniciadoEm: null }
   | { status: 'ja_rodando'; iniciadoEm: null; desde: string | null };
 export async function iniciarAtualizacaoAgora(db: Db, acesso: AcessoChave, modo: ModoLeitura, usuarioId: string | null,
@@ -191,16 +193,19 @@ export async function iniciarAtualizacaoAgora(db: Db, acesso: AcessoChave, modo:
   }
   const iniciadoEm = agora();
   const executar = opcoes.executar ?? executarSincronizacaoAutomatica;
-  // Segundo plano: a execução segue no servidor mesmo que a tela feche. Se ela falhar antes de registrar, o histórico
-  // ganha um registro de erro (a tela não fica esperando). A trava é liberada ao fim, em qualquer caso.
-  void executar(db, acesso, env, buscar, { agora, modo, origem: ORIGEM_MANUAL, iniciadoPor: usuarioId, travaAdquirida: true, creditoFicha: opcoes.creditoFicha })
-    .catch(async () => {
-      await registrar(db, { acesso, inicio: iniciadoEm, fim: agora(), em: isoBrasilia(new Date(agora())), status: 'erro_gravacao', modo, periodo: null, lidos: 0,
-        criados: 0, atualizados: 0, pagos: 0, cancelados: 0, pendencias: 0, conflitos: 0, informativas: 0, erro: 'Falha inesperada',
-        origem: ORIGEM_MANUAL, iniciadoPor: usuarioId }).catch(() => undefined);
-    })
-    .finally(() => liberar().catch(() => undefined));
-  return { status: 'iniciada', iniciadoEm };
+  try {
+    const r = await executar(db, acesso, env, buscar, { agora, modo, origem: ORIGEM_MANUAL, iniciadoPor: usuarioId, travaAdquirida: true, creditoFicha: opcoes.creditoFicha });
+    return { status: 'concluida', iniciadoEm, resumo: { inicio: iniciadoEm, status: r.status, erro: r.erro, criados: r.criados, atualizados: r.atualizados,
+      pagos: r.pagos, cancelados: r.cancelados, pendencias: r.pendencias, conflitos: r.conflitos, receitas: r.receitas } };
+  } catch {
+    // Falha antes de registrar: o histórico ganha um registro de erro (se a própria gravação do registro falhar, segue assim).
+    await registrar(db, { acesso, inicio: iniciadoEm, fim: agora(), em: isoBrasilia(new Date(agora())), status: 'erro', modo, periodo: null, lidos: 0,
+      criados: 0, atualizados: 0, pagos: 0, cancelados: 0, pendencias: 0, conflitos: 0, informativas: 0, erro: 'Falha inesperada',
+      origem: ORIGEM_MANUAL, iniciadoPor: usuarioId }).catch(() => undefined);
+    return { status: 'erro', iniciadoEm, erro: 'Falha inesperada na sincronização. Veja o histórico.' };
+  } finally {
+    await liberar().catch(() => undefined);
+  }
 }
 
 // ---------- Tela (admin) ----------

@@ -22,7 +22,7 @@ export const ACESSOS_AGENDA: AcessoChave[] = ['ibl', 'mlnet'];
 export const ORIGEM_MANUAL = 'manual (atualizar agora)';
 
 /** Status possíveis de uma execução (ou de uma tentativa que não executou nada). */
-export type StatusAgenda = 'ok' | 'desligada' | 'pausada' | 'sem_vinculo' | 'ja_rodando' | 'leitura_incompleta' | 'erro_ixc' | 'erro_gravacao';
+export type StatusAgenda = 'ok' | 'desligada' | 'pausada' | 'sem_vinculo' | 'ja_rodando' | 'leitura_incompleta' | 'erro_ixc' | 'erro_gravacao' | 'erro';
 
 /** Compara o token em tempo constante (sem vazar o tamanho nem o conteúdo pelo tempo de resposta). Sem segredo
  *  configurado, nada confere. */
@@ -95,8 +95,11 @@ export function resumoExecucao(r: RegistroExecucao | null | undefined): string {
   return `${rotulo}: ${quando}${partes.length ?` · ${partes.join(' · ')}` : ' · nada a gravar'}${rec}`;
 }
 
+/** O que o botão "Atualizar agora" recebe de volta: o resultado da execução que ele esperou. */
+export type ResumoAtualizacao = Pick<RegistroExecucao, 'inicio' | 'status' | 'erro' | 'criados' | 'atualizados' | 'pagos' | 'cancelados' | 'pendencias' | 'conflitos' | 'receitas'>;
+
 /** Resumo de uma execução "Atualizar agora" (o que foi gravado, ou o motivo de não ter gravado). */
-export function resumoAtualizacaoAgora(r: RegistroExecucao): string {
+export function resumoAtualizacaoAgora(r: ResumoAtualizacao): string {
   const quando = dataHora(r.inicio);
   if (r.status !== 'ok') return `Atualização agora (${quando}): ${TEXTO_STATUS[r.status]}${r.erro ? ` · ${r.erro}` : ''}`;
   const rec = r.receitas && r.receitas.status !== 'desligada'
@@ -120,6 +123,7 @@ export const TEXTO_STATUS: Record<StatusAgenda, string> = {
   leitura_incompleta: 'leitura do IXC incompleta: nada foi gravado (nem cancelamentos)',
   erro_ixc: 'falha na leitura do IXC: nada foi gravado',
   erro_gravacao: 'falha ao gravar: alguns lançamentos podem não ter sido gravados',
+  erro: 'erro inesperado: a execução parou antes de terminar',
 };
 
 /** Pendências desde a última execução: as da última execução gravada (o contador da tela). */

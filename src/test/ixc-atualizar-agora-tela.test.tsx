@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, act } from '@testing-library/react';
 import { toast } from 'sonner';
 
-// Tela "Atualizar agora": botões por acesso (completa e modo mês), confirmação simples, acompanhamento do histórico
-// (a cada 5 s, no máximo 10 min), botões desabilitados durante a execução, "Já existe uma sincronização" com a hora.
+// Tela "Atualizar agora": botões por acesso (completa e modo mês), confirmação simples, espera pela resposta do servidor
+// botões desabilitados durante a execução, "Já existe uma sincronização" com a hora.
 const sb = vi.hoisted(() => ({ resultados: {} as Record<string, any>, chamadas: [] as any[] }));
 vi.mock('@tanstack/react-start', () => {
   const cadeia = () => { const c: any = { validar: (d: any) => d }; c.middleware = () => c; c.inputValidator = (v: any) => { c.validar = v; return c; }; c.handler = (h: any) => Object.assign((a: any) => h({ ...a, data: c.validar(a.data) }), { handler: h }); return c; };
@@ -66,33 +66,44 @@ describe('botões "Atualizar agora"', () => {
     expect(sb.chamadas.some(([nome]) => nome === 'atualizarAgora')).toBe(false);
   });
 
-  it('roda direto (sem simulação), mostra "Sincronizando..." com os botões travados e, ao aparecer o registro, o resumo', async () => {
-    vi.useFakeTimers();
-    const inicio = '2026-11-25T12:00:01.000Z';
-    let historico: any[] = [];
-    sb.resultados.atualizarAgora = { status: 'iniciada', iniciadoEm: '2026-11-25T12:00:00.000Z' };
-    sb.resultados.lerAgenda = () => ({ acessos: [
-      { acesso: 'ibl', automatica: true, pausada: false, receitasAutomaticas: { automatica: false, pausada: false }, historico },
-      { acesso: 'mlnet', automatica: true, pausada: false, receitasAutomaticas: { automatica: false, pausada: false }, historico: [] },
-    ] });
+  it('roda direto (sem simulação): mostra "Sincronizando..." com os botões travados até a resposta, e então o resumo, sem consultar o histórico em intervalos', async () => {
+    let concluir!: (v: any) => void;
+    sb.resultados.atualizarAgora = () => new Promise(ok => { concluir = ok; });
     render(<IxcSincronizacaoAdmin isAdmin />);
     await act(async () => {});
+    const lerAntes = sb.chamadas.filter(([nome]) => nome === 'lerAgenda').length;
     await act(async () => { fireEvent.click(botao(/^Atualizar agora · IBL \/ NET PARA$/)); });
     expect(sb.chamadas.some(([nome]) => nome === 'simular')).toBe(false);
     expect(botao(/Sincronizando\.\.\./)).toBeTruthy();
     expect(botao(/Atualizar agora · ML NET/).disabled).toBe(true);
     expect(document.querySelector('[data-atualizando]')).toBeTruthy();
-    // primeira consulta do histórico (5 s) ainda sem o registro: segue acompanhando
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(document.body.textContent).toContain('Sincronizando com o IXC... esta tela espera o resultado.');
+    // enquanto a resposta não chega, não há consulta periódica ao histórico
+    await act(async () => { await new Promise(r => setTimeout(r, 20)); });
+    expect(sb.chamadas.filter(([nome]) => nome === 'lerAgenda').length).toBe(lerAntes);
     expect(document.querySelector('[data-resultado-agora]')).toBeNull();
-    historico = [registroManual(inicio)];
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    // o servidor responde com o resultado da execução
+    await act(async () => {
+      concluir({ status: 'concluida', iniciadoEm: '2026-11-25T12:00:00.000Z', resumo: {
+        inicio: '2026-11-25T12:00:01.000Z', status: 'ok', erro: null, criados: 2, atualizados: 1, pagos: 0, cancelados: 0, pendencias: 1, conflitos: 0, receitas: null,
+      } });
+    });
     const resultado = document.querySelector('[data-resultado-agora="ibl"]') as HTMLElement;
     expect(resultado.textContent).toContain('gravada: 2 criados · 1 atualizados · 0 pagos · 0 cancelados · 1 pendências · 0 conflitos');
     expect(botao(/^Atualizar agora · IBL \/ NET PARA$/).disabled).toBe(false);
     expect(document.querySelector('[data-atualizando]')).toBeNull();
     // "Ver pendências e conflitos" é a simulação (leitura), não uma gravação
     expect(resultado.querySelector('[data-ver-pendencias]')).toBeTruthy();
+  });
+
+  it('falha no servidor: mostra o erro e destrava os botões', async () => {
+    sb.resultados.atualizarAgora = { status: 'erro', iniciadoEm: '2026-11-25T12:00:00.000Z', erro: 'Falha inesperada na sincronização. Veja o histórico.' };
+    render(<IxcSincronizacaoAdmin isAdmin />);
+    await act(async () => {});
+    await act(async () => { fireEvent.click(botao(/^Atualizar agora · ML NET$/)); });
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Falha inesperada/));
+    expect(botao(/^Atualizar agora · ML NET$/).disabled).toBe(false);
+    expect(document.querySelector('[data-atualizando]')).toBeNull();
   });
 
   it('trava ocupada: avisa "Já existe uma sincronização em andamento" com a hora de início', async () => {

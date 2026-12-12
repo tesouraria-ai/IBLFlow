@@ -13,7 +13,7 @@ import { CampoClassificacaoPlano } from '@/components/campo-classificacao-plano'
 import { CLASSIFICAR_PELA_DESCRICAO, MOTIVO_DESPESA_PADRAO, MOTIVO_FICHA_SOCIO_CONFIRMAR, type LinhaContaIxc } from '@/lib/ixc-sincronizacao';
 import { SOCIOS, socioIndicado } from '@/lib/socios';
 import { atualizarAgoraIxc, lerAgendaIxc, salvarAgendaIxc, salvarAgendaReceitasIxc } from '@/lib/ixc-agenda.functions';
-import { dataHora, ORIGEM_MANUAL, pendenciasDaUltima, resumoAtualizacaoAgora, resumoExecucao, TEXTO_RECEITAS, type RegistroExecucao } from '@/lib/ixc-agenda';
+import { dataHora, ORIGEM_MANUAL, pendenciasDaUltima, resumoAtualizacaoAgora, resumoExecucao, TEXTO_RECEITAS, type RegistroExecucao, type ResumoAtualizacao } from '@/lib/ixc-agenda';
 import { gravarDeParaContasIxc, previaDeParaContasIxc, salvarDecisaoFichaIxc, salvarEscolhaTituloIxc, salvarExclusoesReceitaIxc, salvarRegraReceitaIxc, salvarInicioReceitasIxc } from '@/lib/ixc-sincronizacao.functions';
 import { EMPRESAS_RECEITAS_IXC, AVISO_DINHEIRO_IXC } from '@/lib/ixc-receitas-inicio';
 import { abasContasIxc, lerPlanilhaContas, type ItemPreviaConta, type LinhaContaImportada } from '@/lib/ixc-contas-planilha';
@@ -30,8 +30,6 @@ const mesAno = (m: string) => (m.length === 7 ? `${m.slice(5, 7)}/${m.slice(0, 4
 /** Linhas da tabela de planos mostradas antes do "Mostrar todos". */
 export const PLANOS_VISIVEIS = 30;
 /** "Atualizar agora": a tela consulta o histórico a cada 5 s, por no máximo 10 min. */
-const INTERVALO_ACOMPANHAMENTO_MS = 5_000;
-const PRAZO_ACOMPANHAMENTO_MS = 10 * 60_000;
 
 /** Planos do IXC nos títulos (id_conta): quantidade, exemplo, nome no IXC (quando o planejamento_analitico é lido) e o
  *  de-para editável (campo único Classificação · Plano, só planos de despesa). Sem de-para: o título vira pendência. */
@@ -580,30 +578,12 @@ export function IxcSincronizacaoAdmin({ isAdmin, gravacao = GRAVACAO_IXC }: { is
   const [resultado, setResultado] = useState<string | null>(null);
   // Planos de cada acesso já simulado (para exportar um acesso ou os dois juntos).
   const [planosPorAcesso, setPlanosPorAcesso] = useState<Partial<Record<AcessoChave, LinhaPlanoIxc[]>>>({});
-  // "Atualizar agora": roda no servidor (sem prévia); a tela só acompanha o registro no histórico.
+  // "Atualizar agora": o botão espera a execução no servidor (sem prévia) e recebe o resultado na mesma resposta.
   const atualizarAgora = useServerFn(atualizarAgoraIxc);
-  const lerAgenda = useServerFn(lerAgendaIxc);
   const [atualizando, setAtualizando] = useState<{ acesso: AcessoChave; modo: ModoLeitura } | null>(null);
-  const [ultimaAtualizacao, setUltimaAtualizacao] = useState<{ acesso: AcessoChave; registro: RegistroExecucao | null } | null>(null);
-  const montado = useRef(true);
-  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
+  const [ultimaAtualizacao, setUltimaAtualizacao] = useState<{ acesso: AcessoChave; resumo: ResumoAtualizacao } | null>(null);
   if (!isAdmin) return null;
 
-  /** Consulta o histórico a cada 5 s, por no máximo 10 min, até aparecer o registro desta execução (origem manual, a
-   *  partir do início). Se a tela fechar, para. Não repete a execução: só lê. */
-  const acompanharAtualizacao = async (acesso: AcessoChave, iniciadoEm: string): Promise<RegistroExecucao | null> => {
-    const limite = Date.now() + PRAZO_ACOMPANHAMENTO_MS;
-    while (montado.current && Date.now() < limite) {
-      await new Promise(resolver => setTimeout(resolver, INTERVALO_ACOMPANHAMENTO_MS));
-      if (!montado.current) break;
-      try {
-        const r = await lerAgenda({ data: {} });
-        const achado = ((r?.acessos ?? []) as AcessoAgenda[]).find(x => x.acesso === acesso)?.historico.find(h => h.origem === ORIGEM_MANUAL && h.inicio >= iniciadoEm);
-        if (achado) return achado;
-      } catch { /* uma leitura que falha não encerra o acompanhamento: tenta de novo até o prazo */ }
-    }
-    return null;
-  };
   const atualizarAgoraAcesso = async (acesso: AcessoChave, modo: ModoLeitura) => {
     if (!window.confirm('Sincronizar agora com o IXC? Vai gravar criações, atualizações, pagamentos e cancelamentos, igual à sincronização automática.')) return;
     setUltimaAtualizacao(null); setAtualizando({ acesso, modo });
@@ -611,9 +591,9 @@ export function IxcSincronizacaoAdmin({ isAdmin, gravacao = GRAVACAO_IXC }: { is
       const r = await atualizarAgora({ data: { acesso, modo } });
       if (r.status === 'ja_rodando') { toast.error(`Já existe uma sincronização em andamento${r.desde ? ` desde ${dataHora(r.desde)}` : ''}. Aguarde e tente de novo.`); return; }
       if (r.status === 'desligada') { toast.error('A sincronização automática deste acesso está desligada: ligue o interruptor para atualizar agora.'); return; }
-      if (r.status !== 'iniciada') { toast.error('Este acesso está pausado: retome a sincronização para atualizar agora.'); return; }
-      const registro = await acompanharAtualizacao(acesso, r.iniciadoEm);
-      setUltimaAtualizacao({ acesso, registro });
+      if (r.status === 'pausada') { toast.error('Este acesso está pausado: retome a sincronização para atualizar agora.'); return; }
+      if (r.status === 'erro') { toast.error(r.erro); return; }
+      if (r.status === 'concluida') setUltimaAtualizacao({ acesso, resumo: r.resumo });
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível atualizar agora.'); }
     finally { setAtualizando(null); }
   };
@@ -829,12 +809,10 @@ export function IxcSincronizacaoAdmin({ isAdmin, gravacao = GRAVACAO_IXC }: { is
           </button>
         ))}
       </div>
-      {atualizando && <p className="text-xs text-muted-foreground" role="status" data-atualizando>Sincronizando... roda no servidor: pode fechar esta tela, o resultado fica no histórico.</p>}
+      {atualizando && <p className="text-xs text-muted-foreground" role="status" data-atualizando>Sincronizando com o IXC... esta tela espera o resultado.</p>}
       {ultimaAtualizacao && (
         <div className="text-xs border rounded-lg p-3 space-y-1" data-resultado-agora={ultimaAtualizacao.acesso}>
-          <p role="status">{ultimaAtualizacao.registro
-            ? resumoAtualizacaoAgora(ultimaAtualizacao.registro)
-            : 'A sincronização segue no servidor e ainda não terminou. Veja o histórico daqui a alguns minutos.'}</p>
+          <p role="status">{resumoAtualizacaoAgora(ultimaAtualizacao.resumo)}</p>
           <button type="button" onClick={() => void executarSimulacao(ultimaAtualizacao.acesso)} disabled={!!ocupado || !!atualizando} className="px-2 py-1 rounded border disabled:opacity-50" data-ver-pendencias>
             Ver pendências e conflitos (simulação, sem gravar)
           </button>

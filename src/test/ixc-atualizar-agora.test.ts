@@ -73,9 +73,9 @@ const travaLiberada = () => !b.linhas.some(l => l.tipo === 'ixc_trava');
 describe('"Atualizar agora": regras da execução', () => {
   it('chama a mesma rotina da automática, com origem manual, o autor e a trava já adquirida; não exige prévia', async () => {
     b = banco([cfg(TIPO_AGENDA, 'ibl', true)]);
-    const executar = vi.fn(async () => ({}) as any);
+    const executar = vi.fn(async () => ({ status: 'ok', criados: 0, atualizados: 0, pagos: 0, cancelados: 0, pendencias: 0, conflitos: 0, erro: null, receitas: null }) as any);
     const r = await iniciarAtualizacaoAgora(b.db, 'ibl', 'mes', ADMIN, ENV, BUSCAR, { executar });
-    expect(r.status).toBe('iniciada');
+    expect(r.status).toBe('concluida');
     expect(r.iniciadoEm).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(executar).toHaveBeenCalledWith(b.db, 'ibl', ENV, BUSCAR, expect.objectContaining({ modo: 'mes', origem: ORIGEM_MANUAL, iniciadoPor: ADMIN, travaAdquirida: true }));
     expect(sf.planoDoAcesso).not.toHaveBeenCalled(); // nada foi lido antes de iniciar: nenhuma simulação anterior é exigida
@@ -95,8 +95,9 @@ describe('"Atualizar agora": regras da execução', () => {
     b = banco([cfg(TIPO_AGENDA, 'ibl', false), cfg(TIPO_AGENDA_RECEITAS, 'ibl', true)]);
     sf.planoDoAcesso.mockResolvedValue(planoBase({ operacoes: [despesaCriar, baixaCriar] }));
     const r = await iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR);
-    expect(r.status).toBe('iniciada');
-    await esperar(() => registros().length === 1 && travaLiberada());
+    expect(r.status).toBe('concluida');
+    expect(registros()).toHaveLength(1);
+    expect(travaLiberada()).toBe(true);
     const gravadas = sf.gravarOperacoes.mock.calls.flatMap(c => c[1] as { recurso: string }[]);
     expect(gravadas.some(o => o.recurso === RECURSO.baixas)).toBe(true);
     expect(gravadas.some(o => o.recurso === RECURSO.apagar)).toBe(false);
@@ -105,11 +106,21 @@ describe('"Atualizar agora": regras da execução', () => {
   it('despesas ligadas: grava criar com o autor da agenda (IXC automático) e registra a origem manual', async () => {
     b = banco([cfg(TIPO_AGENDA, 'ibl', true)]);
     sf.planoDoAcesso.mockResolvedValue(planoBase({ operacoes: [despesaCriar] }));
-    await iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR);
-    await esperar(() => registros().length === 1);
+    const r = await iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR);
     const gravadas = sf.gravarOperacoes.mock.calls.flatMap(c => c[1] as any[]);
     expect(gravadas.find(o => o.id === despesaCriar.id)?.dados?.alteradoPor).toBe('IXC (automático)');
     expect(registros()[0]).toMatchObject({ status: 'ok', criados: 1, origem: ORIGEM_MANUAL, iniciadoPor: ADMIN });
+    expect(r).toMatchObject({ status: 'concluida', resumo: { status: 'ok', criados: 1 } }); // o botão recebe o resultado
+  });
+
+  it('a resposta só sai depois que a execução terminou (o botão espera; nada fica em segundo plano)', async () => {
+    b = banco([cfg(TIPO_AGENDA, 'ibl', true)]);
+    let terminou = false;
+    const executar = vi.fn(async () => { await new Promise(r => setTimeout(r, 30)); terminou = true; return { status: 'ok', criados: 0, atualizados: 0, pagos: 0, cancelados: 0, pendencias: 0, conflitos: 0, erro: null, receitas: null } as any; });
+    const r = await iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR, { executar });
+    expect(terminou).toBe(true);
+    expect(r.status).toBe('concluida');
+    expect(travaLiberada()).toBe(true);
   });
 
   it('trava ocupada: não inicia outra execução do acesso e informa desde quando está em andamento', async () => {
@@ -124,36 +135,52 @@ describe('"Atualizar agora": regras da execução', () => {
 
   it('trava vencida (mais de 15 min) não bloqueia: é substituída e a execução inicia', async () => {
     b = banco([cfg(TIPO_AGENDA, 'ibl', true), travaDe('ibl', '2026-11-25T12:00:00.000Z')]);
-    const executar = vi.fn(async () => ({}) as any);
+    const executar = vi.fn(async () => ({ status: 'ok', criados: 0, atualizados: 0, pagos: 0, cancelados: 0, pendencias: 0, conflitos: 0, erro: null, receitas: null }) as any);
     const r = await iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR, { executar });
-    expect(r.status).toBe('iniciada');
+    expect(r.status).toBe('concluida');
     expect(executar).toHaveBeenCalledTimes(1);
   });
 
-  it('duas chamadas ao mesmo tempo: só uma inicia', async () => {
+  it('duas chamadas ao mesmo tempo: só uma executa; a segunda sai na hora com "já rodando"', async () => {
     b = banco([cfg(TIPO_AGENDA, 'ibl', true)]);
-    const executar = vi.fn(() => new Promise<any>(() => undefined)); // execução que não termina nesta conta
-    const [x, y] = await Promise.all([
-      iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR, { executar }),
-      iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR, { executar }),
-    ]);
-    expect([x.status, y.status].sort()).toEqual(['iniciada', 'ja_rodando']);
+    let liberar!: () => void;
+    const executar = vi.fn(() => new Promise<any>(ok => { liberar = () => ok({ status: 'ok', criados: 0, atualizados: 0, pagos: 0, cancelados: 0, pendencias: 0, conflitos: 0, erro: null, receitas: null }); }));
+    const primeira = iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR, { executar });
+    await esperar(() => executar.mock.calls.length === 1);
+    const segunda = await iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR, { executar });
+    expect(segunda.status).toBe('ja_rodando');
+    liberar();
+    expect((await primeira).status).toBe('concluida');
     expect(executar).toHaveBeenCalledTimes(1);
   });
 
-  it('falha inesperada vira registro de erro com origem e autor, e a trava é liberada', async () => {
+  it('falha inesperada: grava registro com status "erro" (origem e autor), devolve erro e libera a trava', async () => {
     b = banco([cfg(TIPO_AGENDA, 'ibl', true)]);
     const executar = vi.fn(async () => { throw new Error('boom'); });
-    await iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR, { executar });
-    await esperar(() => registros().length === 1 && travaLiberada());
-    expect(registros()[0]).toMatchObject({ acesso: 'ibl', status: 'erro_gravacao', erro: 'Falha inesperada', origem: ORIGEM_MANUAL, iniciadoPor: ADMIN });
+    const r = await iniciarAtualizacaoAgora(b.db, 'ibl', 'completa', ADMIN, ENV, BUSCAR, { executar });
+    expect(r.status).toBe('erro');
+    expect(registros()[0]).toMatchObject({ acesso: 'ibl', status: 'erro', erro: 'Falha inesperada', origem: ORIGEM_MANUAL, iniciadoPor: ADMIN });
     expect(travaLiberada()).toBe(true);
   });
 
-  it('o registro sai com origem manual, o autor e um início que não é anterior ao que a tela recebeu', async () => {
+  it('falha ao gravar o registro de erro: a trava é liberada mesmo assim e a resposta sai', async () => {
+    const base = banco([cfg(TIPO_AGENDA, 'ibl', true)]);
+    const from = base.db.from;
+    const comFalhaNoRegistro = { ...base.db, from: (t: string) => {
+      const q = from(t); const insert = q.insert;
+      q.insert = (p: any) => (p.tipo === TIPO_EXECUCAO ? { then: (ok: any, ko: any) => Promise.reject(new Error('sem registro')).then(ok, ko) } : insert(p));
+      return q;
+    } };
+    b = { ...base, db: comFalhaNoRegistro as any };
+    const executar = vi.fn(async () => { throw new Error('boom'); });
+    const r = await iniciarAtualizacaoAgora(comFalhaNoRegistro as any, 'ibl', 'completa', ADMIN, ENV, BUSCAR, { executar });
+    expect(r.status).toBe('erro');
+    expect(travaLiberada()).toBe(true);
+  });
+
+  it('o registro sai com origem manual, o autor e um início que não é anterior ao que o botão recebeu', async () => {
     b = banco([cfg(TIPO_AGENDA, 'ibl', true)]);
     const r = await iniciarAtualizacaoAgora(b.db, 'ibl', 'mes', ADMIN, ENV, BUSCAR);
-    await esperar(() => registros().length === 1 && travaLiberada());
     const reg = registros()[0]!;
     expect(reg.origem).toBe(ORIGEM_MANUAL);
     expect(reg.iniciadoPor).toBe(ADMIN);
