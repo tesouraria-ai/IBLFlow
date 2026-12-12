@@ -22,7 +22,7 @@ const CHAVES: Record<string, string[]> = {
   apuracao_saldos_fechamentos: ['id'], apuracao_saldos_manuais: ['id'], fechamento_resumo_linhas: ['id'],
   orcamento_mensal: ['id'], receitas_outras_mensal: ['id'], movimentos: ['id'],
   saldos_grupos: ['banco', 'empresa_nome', 'filial', 'data_pagamento', 'data_lancamento', 'conciliado', 'conta_no_saldo', 'pago'],
-  aprovacoes_pagamento: ['id'], auditoria: ['id'],
+  aprovacoes_pagamento: ['id'], atividades: ['id'], atividades_perfis: ['perfil'], demandas: ['id'], demandas_atribuicoes: ['id'], auditoria: ['id'],
 };
 
 const b64u = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -388,12 +388,67 @@ describe('copiar lote', () => {
   });
 });
 
+describe('atividades e demandas: cópia sem alteração', () => {
+  const dadosNovos = () => ({
+    atividades: [
+      { id: 'at-1', nome: 'Atividade A', created_by: 'user-origem-1', dados: { passos: [{ ordem: 1, texto: 'Ligar' }], ativo: true } },
+      { id: 'at-2', nome: 'Atividade B', created_by: null, dados: null },
+    ],
+    atividades_perfis: [{ perfil: 'admin', atividades: ['at-1', 'at-2'], criado_por: 'user-origem-2' }],
+    demandas: [
+      { id: 'dm-1', titulo: 'Demanda 1', usuario_id: 'user-origem-3', concluida_por: 'user-origem-4', dados: { anexos: [{ nome: 'a.pdf' }] } },
+    ],
+    demandas_atribuicoes: [{ id: 'da-1', demanda_id: 'dm-1', usuario_id: 'user-origem-5', criado_por: 'user-origem-1' }],
+  });
+
+  it('copia as quatro tabelas com o upsert por chave, sem alterar os IDs de usuário nem o JSON de dados', async () => {
+    const dados = dadosNovos();
+    const { deps: d, banco } = deps(dados);
+    for (const tabela of ['atividades', 'atividades_perfis', 'demandas', 'demandas_atribuicoes']) await copiarTudo(tabela, d);
+    expect(banco.tabelas.atividades!.get(JSON.stringify(['at-1']))).toEqual(dados.atividades[0]);
+    expect(banco.tabelas.atividades!.get(JSON.stringify(['at-2']))).toEqual(dados.atividades[1]);
+    expect(banco.tabelas.atividades_perfis!.get(JSON.stringify(['admin']))).toEqual(dados.atividades_perfis[0]);
+    expect(banco.tabelas.demandas!.get(JSON.stringify(['dm-1']))).toEqual(dados.demandas[0]);
+    expect(banco.tabelas.demandas_atribuicoes!.get(JSON.stringify(['da-1']))).toEqual(dados.demandas_atribuicoes[0]);
+    expect(banco.tabelas.demandas!.get(JSON.stringify(['dm-1']))!.concluida_por).toBe('user-origem-4');
+    expect(banco.tabelas.atividades!.get(JSON.stringify(['at-1']))!.dados).toEqual({ passos: [{ ordem: 1, texto: 'Ligar' }], ativo: true });
+  });
+
+  it('linha sem a chave é recusada (validarLote) e nada é apagado no banco', async () => {
+    const tab = TABELAS_MIGRACAO.find(t => t.nome === 'atividades_perfis')!;
+    expect(() => validarLote(tab, [{ atividades: [] }])).toThrow(/Linha sem a chave/);
+    const { deps: d, banco } = deps({ atividades: [{ id: 'at-1', nome: 'X', created_by: null, dados: null }] });
+    await copiarTudo('atividades', d);
+    expect('delete' in (banco.cliente.from('atividades') as object)).toBe(false);
+    expect(banco.tabelas.atividades!.size).toBe(1);
+  });
+});
+
 describe('ordem de carga e lista', () => {
-  it('a lista tem as 22 tabelas da exportação, sem as que dependem de usuário', () => {
+  it('a lista tem as 26 tabelas da exportação, incluindo atividades e demandas; sem as de vínculo de usuário', () => {
     const nomes = TABELAS_MIGRACAO.map(t => t.nome);
     expect(nomes.slice().sort()).toEqual(Object.keys(CHAVES).sort());
-    expect(nomes).toHaveLength(22);
-    for (const proibida of ['user_roles', 'usuarios_grupos', 'usuarios_cargos', 'atividades', 'demandas', 'notificacoes_lidas']) expect(nomes).not.toContain(proibida);
+    expect(nomes).toHaveLength(26);
+    for (const proibida of ['user_roles', 'usuarios_grupos', 'usuarios_cargos', 'notificacoes_lidas']) expect(nomes).not.toContain(proibida);
+  });
+
+  it('atividades, atividades_perfis, demandas e demandas_atribuicoes têm as chaves pedidas', () => {
+    const chave = (n: string) => TABELAS_MIGRACAO.find(t => t.nome === n)!.chave;
+    expect(chave('atividades')).toEqual(['id']);
+    expect(chave('atividades_perfis')).toEqual(['perfil']);
+    expect(chave('demandas')).toEqual(['id']);
+    expect(chave('demandas_atribuicoes')).toEqual(['id']);
+  });
+
+  it('demandas vem antes de demandas_atribuicoes, e as quatro ficam depois de aprovacoes_pagamento e antes de auditoria', () => {
+    const ordem = TABELAS_MIGRACAO.map(t => t.nome);
+    const i = (n: string) => ordem.indexOf(n);
+    expect(i('atividades')).toBeGreaterThan(i('aprovacoes_pagamento'));
+    expect(i('atividades_perfis')).toBe(i('atividades') + 1);
+    expect(i('demandas')).toBeLessThan(i('demandas_atribuicoes'));
+    expect(i('demandas')).toBeGreaterThan(i('atividades_perfis'));
+    expect(i('demandas_atribuicoes')).toBeLessThan(i('auditoria'));
+    expect(ordem[ordem.length - 1]).toBe('auditoria');
   });
 
   it('chaves conferidas: feriados (data, nome), meses_fechados, fichas_ajustes_mes, saldos_grupos (8 colunas)', () => {

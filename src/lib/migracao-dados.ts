@@ -40,6 +40,10 @@ export const TABELAS_MIGRACAO: readonly TabelaMigracao[] = [
   { nome: 'movimentos', chave: ['id'] },
   { nome: 'saldos_grupos', chave: ['banco', 'empresa_nome', 'filial', 'data_pagamento', 'data_lancamento', 'conciliado', 'conta_no_saldo', 'pago'] },
   { nome: 'aprovacoes_pagamento', chave: ['id'] },
+  { nome: 'atividades', chave: ['id'] },
+  { nome: 'atividades_perfis', chave: ['perfil'] },
+  { nome: 'demandas', chave: ['id'] },
+  { nome: 'demandas_atribuicoes', chave: ['id'] },
   { nome: 'auditoria', chave: ['id'] },
 ];
 
