@@ -10,7 +10,7 @@ import { mesAtual } from '@/lib/mes-atual';
 import { FiltroEmpresaDaConta, empresasParaFiltro, useEmpresaDaConta } from '../filtro-empresa-conta';
 import { valorLancamento } from '@/lib/utils';
 import { useStore } from '@/lib/store';
-import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
+import { formatCurrency, formatDate, formatNumber, plural } from '@/lib/utils';
 import { mesmaConta, movimentoPertenceEmpresa, contaPertenceEmpresa, ordenarContasBancarias } from '@/lib/utils';
 import { GitCompareArrows, Check, X, ChevronsUpDown, ListChecks, Loader2, AlertTriangle, CheckCheck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -779,7 +779,7 @@ export function Conciliacao() {
         {/* Lado Banco */}
         <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
           <div className="px-4 py-2.5 border-b bg-muted/30">
-            <h3 className="text-sm font-semibold flex flex-wrap gap-x-3">Extrato do banco · {formatNumber(ladoBanco.length)} pendentes<span className="font-normal text-xs text-muted-foreground" data-marcados-banco>{selBanco.length} marcada(s) · {formatCurrency(somaSelBanco)}</span></h3>
+            <h3 className="text-sm font-semibold flex flex-wrap gap-x-3">Extrato do banco · {formatNumber(ladoBanco.length)} {plural(ladoBanco.length, 'pendente', 'pendentes')}<span className="font-normal text-xs text-muted-foreground" data-marcados-banco>{selBanco.length} marcada(s) · {formatCurrency(somaSelBanco)}</span></h3>
           </div>
           <div className="overflow-auto" style={{ height: `${alturaLista}px` }}>
             <table className="tabela w-full text-xs">
@@ -813,7 +813,7 @@ export function Conciliacao() {
         {/* Lado Interno */}
         <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
           <div className="px-4 py-2.5 border-b bg-muted/30">
-            <h3 className="text-sm font-semibold flex flex-wrap gap-x-3">Lançamentos do app · {formatNumber(ladoInterno.length)} pendentes<span className="font-normal text-xs text-muted-foreground" data-marcados-interno>{selInterno.length} marcado(s) · {formatCurrency(somaSelInterno)}</span>
+            <h3 className="text-sm font-semibold flex flex-wrap gap-x-3">Lançamentos do app · {formatNumber(ladoInterno.length)} {plural(ladoInterno.length, 'pendente', 'pendentes')}<span className="font-normal text-xs text-muted-foreground" data-marcados-interno>{selInterno.length} marcado(s) · {formatCurrency(somaSelInterno)}</span>
               <label className="font-normal text-xs flex items-center gap-1 ml-auto"><input type="checkbox" checked={soBaixadasIxc} onChange={e => setSoBaixadasIxc(e.target.checked)} aria-label={ROTULO_BAIXADA_IXC} /> {ROTULO_BAIXADA_IXC}</label></h3>
           </div>
           <div className="overflow-auto" style={{ height: `${alturaLista}px` }}>

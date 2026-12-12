@@ -22,6 +22,12 @@ export function formatDate(dateStr: string | null | undefined): string {
   }
 }
 
+const REGRA_PLURAL_PT = new Intl.PluralRules('pt-BR');
+/** Singular ou plural pela regra do português: plural(1, 'pendente', 'pendentes') → 'pendente'; 0 e 2+ → plural. */
+export function plural(n: number, singular: string, plural: string): string {
+  return REGRA_PLURAL_PT.select(Number.isFinite(n) ? n : 0) === 'one' ? singular : plural;
+}
+
 export function formatNumber(value: number | null | undefined): string {
   return (value ?? 0).toLocaleString('pt-BR');
 }
