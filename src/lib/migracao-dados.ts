@@ -108,7 +108,9 @@ export function validarLote(tab: TabelaMigracao, linhas: Record<string, unknown>
   for (const l of linhas) {
     if (!l || typeof l !== 'object' || Array.isArray(l)) throw new Error(`Linha inválida em "${tab.nome}".`);
     for (const c of tab.chave) {
-      if (l[c] === undefined || l[c] === null || l[c] === '') throw new Error(`Linha sem a chave (${tab.chave.join(', ')}) em "${tab.nome}".`);
+      // Em saldos_grupos, banco e filial podem ser texto vazio de verdade (a origem tem essas linhas).
+      const vazioPermitido = tab.nome === 'saldos_grupos' && (c === 'banco' || c === 'filial');
+      if (l[c] === undefined || l[c] === null || (l[c] === '' && !vazioPermitido)) throw new Error(`Linha sem a chave (${tab.chave.join(', ')}) em "${tab.nome}".`);
     }
   }
 }

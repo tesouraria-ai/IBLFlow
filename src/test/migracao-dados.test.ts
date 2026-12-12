@@ -245,6 +245,33 @@ describe('copiar lote', () => {
     expect(banco.tabelas.saldos_grupos!.get(JSON.stringify([linha.banco, linha.empresa_nome, linha.filial, linha.data_pagamento, linha.data_lancamento, false, true, false]))).toEqual(linha);
   });
 
+  it('saldos_grupos com banco "" e filial "" é copiada e gravada com a chave de 8 colunas', async () => {
+    const linha = { banco: '', empresa_nome: 'ALFA', filial: '', data_pagamento: '2026-11-02', data_lancamento: '2026-11-01', conciliado: false, conta_no_saldo: true, pago: false, valor: 10, valor_saldo: 4, quantidade: 2 };
+    const { banco, deps: d } = deps({ saldos_grupos: [linha] });
+    const r = await executarCopiarLote(admin, { tabela: 'saldos_grupos' }, d);
+    expect(r.gravadas).toBe(1);
+    expect(banco.tabelas.saldos_grupos!.get(JSON.stringify(['', 'ALFA', '', '2026-11-02', '2026-11-01', false, true, false]))).toEqual(linha);
+  });
+
+  it('saldos_grupos com empresa_nome "" continua recusada e nada é gravado', async () => {
+    const linha = { banco: 'Itaú', empresa_nome: '', filial: 'F1', data_pagamento: '2026-11-02', data_lancamento: '2026-11-01', conciliado: false, conta_no_saldo: true, pago: false };
+    const { banco, deps: d } = deps({ saldos_grupos: [linha] });
+    await expect(executarCopiarLote(admin, { tabela: 'saldos_grupos' }, d)).rejects.toThrow(/sem a chave/);
+    expect(banco.metodos.has('upsert')).toBe(false);
+  });
+
+  it('bancos com id "" continua recusada (a exceção é só para banco/filial de saldos_grupos)', async () => {
+    const { banco, deps: d } = deps({ bancos: [{ id: '', dados: {} }] });
+    await expect(executarCopiarLote(admin, { tabela: 'bancos' }, d)).rejects.toThrow(/sem a chave/);
+    expect(banco.metodos.has('upsert')).toBe(false);
+  });
+
+  it('fora de saldos_grupos, "" em banco ou filial continua recusado', () => {
+    const tab: TabelaMigracao = { nome: 'movimentos', chave: ['banco', 'filial'] };
+    expect(() => validarLote(tab, [{ banco: '', filial: 'F1' }])).toThrow(/sem a chave/);
+    expect(() => validarLote(tab, [{ banco: 'B', filial: '' }])).toThrow(/sem a chave/);
+  });
+
   it('preserva ids, created_at, updated_at e jsonb exatamente como vieram da origem', async () => {
     const dados = { bancos: linhasBancos(3) };
     const { banco, deps: d } = deps(dados);
