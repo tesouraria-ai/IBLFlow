@@ -197,7 +197,7 @@ describe('Conciliação: a receita recebida no lado interno', () => {
   it('tela: a recebida aparece no Lado Interno; marcar com uma linha anterior mostra o bloqueio', () => {
     sb.movimentos = [recebida('2026-11-14'), linhaBanco('2026-11-12')];
     render(<Conciliacao />);
-    expect(screen.getByText(/Lado Interno \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/Lançamentos do app · 1 pendentes/)).toBeTruthy();
     expect(screen.getAllByTitle('Mensalidade Cliente C')).toHaveLength(1);
     fireEvent.click(screen.getByLabelText('Marcar lançamento do banco'));
     fireEvent.click(screen.getByLabelText('Marcar lançamento interno'));
@@ -211,7 +211,7 @@ describe('Conciliação: a receita recebida no lado interno', () => {
       { ...recebida('2026-11-12'), id: 'r-nov', item: 'Receita de novembro' },
     ];
     render(<Conciliacao />);
-    expect(screen.getByText(/Lado Interno \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/Lançamentos do app · 1 pendentes/)).toBeTruthy();
     expect(screen.queryByTitle('Receita de outubro')).toBeNull();
     expect(screen.getByTitle('Receita de novembro')).toBeTruthy();
   });
