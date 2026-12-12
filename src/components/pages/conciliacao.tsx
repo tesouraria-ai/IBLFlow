@@ -1,6 +1,7 @@
 'use client';
 import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { Aviso } from '@/components/ui/aviso';
+import { StatusPonto, type TomStatus } from '@/components/ui/status-ponto';
 import { SelectBusca } from '@/components/select-busca';
 import { contasDaConciliacao, foraDaConciliacao } from '@/lib/conta-conciliacao';
 import { IndicadorCarregamento } from '@/components/indicador-carregamento';
@@ -909,8 +910,16 @@ export function Conciliacao() {
 function ParesSugeridos({ pares, duplicatas, isAdmin, aprovar, mes }: { pares: ParSugerido[]; duplicatas: ReturnType<typeof duplicatasAtuais>; isAdmin: boolean; aprovar: (p: ParSugerido[]) => void; mes: string }) {
   // Escolha do lançamento nos "possíveis pares" (mais de um candidato): extratoId → id do lançamento.
   const [escolhas, setEscolhas] = useState<Record<string, string>>({});
+  // Recusar só esconde o par nesta tela (não grava nada no banco); some ao recarregar.
+  const [recusados, setRecusados] = useState<Set<string>>(() => new Set());
+  const [verTodas, setVerTodas] = useState(false);
+  const visiveis = pares.filter(p => !recusados.has(p.extratoId));
   if (!pares.length) return null;
-  const unicos = pares.filter(p => p.unico);
+  const unicos = visiveis.filter(p => p.unico);
+  const LIMITE_INICIAL = 5;
+  const mostrados = verTodas ? visiveis : visiveis.slice(0, LIMITE_INICIAL);
+  const rotuloPar = (p: ParSugerido) => p.unico ? 'Exato' : p.contaDiferente ? 'Conta diferente' : p.tipo === 'exato' ? 'Possível par' : 'Sem data de pagamento';
+  const tomPar = (p: ParSugerido): TomStatus => p.unico ? 'positivo' : p.contaDiferente ? 'negativo' : p.tipo === 'exato' ? 'alerta' : 'neutro';
   const comEscolha = (p: ParSugerido): ParSugerido => ({ ...p, internoId: escolhas[p.extratoId] ?? p.internoId });
   const csv = () => {
     const cel = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -921,31 +930,52 @@ function ParesSugeridos({ pares, duplicatas, isAdmin, aprovar, mes }: { pares: P
     const a = document.createElement('a'); a.href = url; a.download = `duplicatas_${mes}.csv`; a.click(); URL.revokeObjectURL(url);
   };
   return (
-    <div className="bg-card rounded-xl border border-amber-300 shadow-sm overflow-hidden" aria-label="Pares sugeridos">
-      <div className="p-4 border-b flex flex-wrap items-center gap-2">
-        <h2 className="font-display font-semibold">Pares extrato × planilha ({formatNumber(pares.length)})</h2>
-        <span className="text-xs text-muted-foreground">{formatNumber(duplicatas.length)} duplicata(s) exata(s) · nada é mesclado sem aprovação e nada é apagado</span>
-        <button type="button" onClick={csv} className="ml-auto text-xs px-3 py-1.5 rounded-lg border">Baixar lista de duplicatas (CSV)</button>
-        {isAdmin && unicos.length > 0 && <button type="button" onClick={() => aprovar(unicos)} className="text-xs px-3 py-1.5 rounded-lg bg-primary text-primary-foreground">Aprovar os {formatNumber(unicos.length)} pares com um só candidato</button>}
+    <section className="bg-card rounded-xl border shadow-sm" aria-label="Pares sugeridos">
+      <div className="flex flex-wrap items-center gap-2 border-b p-4">
+        <h2 className="font-display font-semibold">Sugestões para conferir · {formatNumber(visiveis.length)}</h2>
+        <button type="button" onClick={csv} className="ml-auto rounded-lg border px-3 py-1.5 text-xs">Baixar lista de duplicatas (CSV)</button>
       </div>
-      <div className="overflow-auto max-h-80"><table className="w-full text-xs" aria-label="Pares sugeridos extrato e planilha">
-        <thead className="bg-muted/50 sticky top-0"><tr><th className="text-left p-2">Tipo</th><th className="text-left p-2">Data</th><th className="text-right p-2">Valor</th><th className="text-left p-2">Planilha</th><th className="text-left p-2">Extrato</th><th className="p-2" /></tr></thead>
-        <tbody>{pares.map(p => (
-          <tr key={p.extratoId} className="border-t align-top" data-par={p.tipo}>
-            <td className="p-2 whitespace-nowrap" title={p.motivo}>{p.unico ? 'Exato' : p.contaDiferente ? 'Possível par (conta diferente)' : p.tipo === 'exato' ? 'Possível par' : 'Possível par (sem data de pagamento)'}</td>
-            <td className="p-2 whitespace-nowrap">{formatDate(p.data)}</td>
-            <td className="p-2 text-right font-mono">{formatCurrency(p.valor)}</td>
-            <td className="p-2 max-w-[320px]" title={p.historicoApp}>{p.unico ? <span className="block truncate">{p.historicoApp}</span> : (
-              <SelectBusca value={escolhas[p.extratoId] ?? p.internoId} onChange={e => setEscolhas(x => ({ ...x, [p.extratoId]: e.target.value }))} className="field py-1 text-xs w-full" aria-label={`Lançamento para ${p.extratoId}`}>
-                {p.alternativas.map(a => <option key={a.id} value={a.id}>{a.historico}{a.plano ? ` · ${a.plano}` : ''}</option>)}
-              </SelectBusca>
-            )}</td>
-            <td className="p-2 max-w-[320px] truncate" title={p.historicoBanco}>{p.historicoBanco}</td>
-            <td className="p-2"><button type="button" onClick={() => aprovar([comEscolha(p)])} className="px-2 py-1 rounded bg-green-600 text-white" aria-label={`Aprovar par ${p.extratoId}`}>Aprovar</button></td>
-          </tr>
-        ))}</tbody>
-      </table></div>
-    </div>
+      <div className="space-y-3 p-4">
+        <p className="text-sm text-muted-foreground">Importações do SISGP e do IXC só sugerem o par. Nada é conciliado sem você aprovar.</p>
+        {isAdmin && unicos.length > 0 && (
+          <button type="button" onClick={() => aprovar(unicos)} className="text-sm font-medium text-primary underline underline-offset-2">Aprovar os {formatNumber(unicos.length)} pares com um só candidato</button>
+        )}
+        {visiveis.length === 0 ? null : (
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="Pares sugeridos extrato e planilha">
+          {mostrados.map(p => (
+            <li key={p.extratoId} className="flex flex-col gap-2 rounded-lg border p-3 text-sm" data-par={p.tipo} title={p.motivo}>
+              <div className="flex items-center justify-between gap-2">
+                <StatusPonto tom={tomPar(p)} texto={rotuloPar(p)} />
+                <span className="text-xs tabular-nums text-muted-foreground">{formatDate(p.data)}</span>
+              </div>
+              <p className="font-mono text-right tabular-nums">{formatCurrency(p.valor)}</p>
+              <div className="space-y-1 text-xs">
+                {p.unico ? (
+                  <p className="truncate"><span className="text-muted-foreground">Planilha: </span><span title={p.historicoApp}>{p.historicoApp}</span></p>
+                ) : (
+                  <label className="block space-y-1"><span className="text-muted-foreground">Lançamento da planilha</span>
+                    <SelectBusca value={escolhas[p.extratoId] ?? p.internoId} onChange={e => setEscolhas(x => ({ ...x, [p.extratoId]: e.target.value }))} className="field w-full py-1 text-xs" aria-label={`Lançamento para ${p.extratoId}`}>
+                      {p.alternativas.map(a => <option key={a.id} value={a.id}>{a.historico}{a.plano ? ` · ${a.plano}` : ''}</option>)}
+                    </SelectBusca>
+                  </label>
+                )}
+                <p className="truncate"><span className="text-muted-foreground">Extrato: </span><span title={p.historicoBanco}>{p.historicoBanco}</span></p>
+              </div>
+              <div className="mt-auto flex justify-end gap-2 pt-1">
+                <button type="button" onClick={() => setRecusados(r => new Set(r).add(p.extratoId))} className="rounded-lg border px-2.5 py-1 text-xs" aria-label={`Recusar par ${p.extratoId}`}>Recusar</button>
+                <button type="button" onClick={() => aprovar([comEscolha(p)])} className="rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground" aria-label={`Aprovar par ${p.extratoId}`}>Aprovar</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        )}
+        {visiveis.length > LIMITE_INICIAL && (
+          <button type="button" onClick={() => setVerTodas(v => !v)} aria-expanded={verTodas} className="text-xs font-medium text-primary underline underline-offset-2">
+            {verTodas ? 'Mostrar menos' : `Ver todas as ${formatNumber(visiveis.length)}`}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 
