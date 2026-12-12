@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { IndicadorCarregamento } from '@/components/indicador-carregamento';
 import { ehVinculoDeExtrato } from '@/lib/conciliacao-extrato';
@@ -386,7 +387,7 @@ export function Receitas() {
   return (
     <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregandoPeriodo} texto="Carregando o mês…" />
-      <div className="flex items-center justify-between flex-wrap gap-3"><div><h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><DollarSign className="w-6 h-6 text-green-600" /> Receitas</h1><p className="text-sm text-muted-foreground mt-1">Operações do extrato são consideradas recebidas porque já estão na conta. Mostrando o mês selecionado no topo ({formatCompetencia(mesAno)}) · período <span data-periodo-receitas>{textoPeriodo(periodo)}</span>{carregandoPeriodo ? ' · carregando…' : ''}.</p></div><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"><Plus className="w-4 h-4" /> Nova Receita</button></div>
+      <div className="flex items-center justify-between flex-wrap gap-3"><CabecalhoTela grupo="Operar" titulo="Receitas" ajuda={<>Operações do extrato são consideradas recebidas porque já estão na conta.</>} contexto={<>Mostrando o mês selecionado no topo ({formatCompetencia(mesAno)}) · período <span data-periodo-receitas>{textoPeriodo(periodo)}</span>{carregandoPeriodo ? ' · carregando…' : ''}.</>} /><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"><Plus className="w-4 h-4" /> Nova Receita</button></div>
       <EditarLancamentoDialog m={editandoId ? movimentos.find(m => String(m.id) === String(editandoId)) : null} avisoResumo={avisoResumoEdicao} nomesResumo={nomesResumo} form={editForm} setForm={setEditForm} sentido="entrada" planos={planosEdicao} bancos={bancos} empresas={empresas} isAdmin={isAdmin} salvando={salvandoEdicao} onSalvar={() => { if (editandoId) salvarEdicao(editandoId); }} onCancelar={cancelarEdicao} alterado={edicaoProtegida.alterado} onAtualizar={atualizarEdicao} />
       {showForm && <NovoLancamentoDialog tipo="receita" onClose={() => setShowForm(false)} />}
       <div className="flex border-b border-border gap-1 text-sm" role="tablist" aria-label="Visões de receitas">

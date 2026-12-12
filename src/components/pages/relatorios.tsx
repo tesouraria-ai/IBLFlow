@@ -1,5 +1,6 @@
 'use client';
 
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { SeletorEmpresas } from '@/components/seletor-empresas';
 import { IndicadorCarregamento } from '@/components/indicador-carregamento';
@@ -146,7 +147,7 @@ export function Relatorios() {
 
   return <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregando} texto="Carregando o período…" />
-    <div className="flex items-center justify-between flex-wrap gap-3"><div><h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><BarChart3 className="w-6 h-6 text-primary" /> Relatórios</h1><p className="text-sm text-muted-foreground mt-1">Filtros por empresa, conta, filial, classificação e plano de contas. Busca só os meses do período escolhido{mesesCarregados.length > 3 ? ` (${mesesCarregados.length} meses)` : ''}{carregando ? ' · carregando…' : ''}.</p></div><button onClick={exportCSV} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium"><Download className="w-4 h-4" /> Exportar CSV</button></div>
+    <div className="flex items-center justify-between flex-wrap gap-3"><CabecalhoTela grupo="Analisar" titulo="Relatórios" ajuda={<>Filtros por empresa, conta, filial, classificação e plano de contas. Busca só os meses do período escolhido.</>} contexto={<>{mesesCarregados.length > 3 ? `${mesesCarregados.length} meses no período` : 'Período escolhido'}{carregando ? ' · carregando…' : ''}</>} /><button onClick={exportCSV} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium"><Download className="w-4 h-4" /> Exportar CSV</button></div>
     <div className="bg-card rounded-xl border shadow-sm p-5 space-y-4">
       <div className="flex gap-2 flex-wrap">{([['extrato', 'Extrato (entradas e saídas)'], ['receitas', 'Receitas'], ['despesas', 'Despesas']] as [TipoRelatorio, string][]).map(([v, l]) => <button key={v} onClick={() => setTipo(v)} className={`px-3 py-2 rounded-lg text-sm ${tipo === v ? 'bg-primary text-primary-foreground' : 'border hover:bg-muted'}`}>{l}</button>)}</div>
       {/* Linha de datas: Data de referência, Data inicial/final e Competência. Quebra em linhas em telas estreitas (flex-wrap). */}

@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { contasDaConciliacao, entraNaConciliacao, foraDaConciliacao } from '@/lib/conta-conciliacao';
 import { IndicadorCarregamento } from '@/components/indicador-carregamento';
@@ -173,12 +174,7 @@ export function CalendarioConciliacao() {
       <IndicadorCarregamento ativo={!!carregando} texto="Carregando o mês…" />
       <AlertaPlanilhaSisgp />
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Calendar className="w-6 h-6 text-primary" /> Calendário de Conciliação
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">Visão mensal do status de conciliação por dia{carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando o mês…</span>}</p>
-        </div>
+        <CabecalhoTela grupo="Acompanhar" titulo="Calendário de Conciliação" ajuda={<>Visão mensal do status de conciliação por dia.</>} contexto={carregando ? <span className="inline-flex items-center gap-1"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando o mês…</span> : undefined} />
       </div>
 
       {/* Status message */}

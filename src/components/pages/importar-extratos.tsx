@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { CampoClassificacaoPlano } from '@/components/campo-classificacao-plano';
 import { useState, useCallback, useEffect, useMemo } from 'react';
@@ -394,12 +395,7 @@ export function ImportarExtratos() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2">
-          <Upload className="w-6 h-6 text-primary" /> Importar Extratos
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">Importe extratos bancários em CSV ou PDF. A empresa, filial e conta são identificadas automaticamente quando o arquivo contém o número da conta.</p>
-      </div>
+      <CabecalhoTela grupo="Operar" titulo="Importar Extratos" ajuda={<>Importe extratos bancários em CSV ou PDF. A empresa, filial e conta são identificadas automaticamente quando o arquivo contém o número da conta.</>} />
 
       {emLote && <ImportacaoLoteExtratos arquivos={arquivosLote} onVoltar={() => { setEmLote(false); setArquivosLote([]); reset(); }} />}
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { lerPorChave } from '@/lib/leitura-por-chave';
 import { SelectBusca } from '@/components/select-busca';
 import { CampoClassificacaoPlano } from '@/components/campo-classificacao-plano';
@@ -371,7 +372,7 @@ export function ImportarPlanilha({ onNavigate }: { onNavigate?: (pagina: string)
   if (sisgpAbas.length || receitasAbas.length) return (
     <div className="space-y-6">
       <AlertaPlanilhaSisgp />
-      <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><FileSpreadsheet className="w-6 h-6 text-primary" /> {tipoAtivo === 'receitas' ? 'Receitas SISGP (caixa)' : 'Programação SISGP'}</h1>
+      <CabecalhoTela grupo="Operar" titulo={tipoAtivo === 'receitas' ? 'Receitas SISGP (caixa)' : 'Programação SISGP'} />
       <div className="bg-card rounded-xl border shadow-sm p-5 space-y-4">
         <label className="text-sm space-y-1 block"><span>Tipo de importação SISGP</span>
           <select aria-label="Tipo de importação SISGP" value={tipoAtivo} onChange={e => setTipoSisgp(e.target.value as 'despesas' | 'receitas')} className="field text-sm">
@@ -389,10 +390,7 @@ export function ImportarPlanilha({ onNavigate }: { onNavigate?: (pagina: string)
 
   return <div className="space-y-6">
     <AlertaPlanilhaSisgp />
-    <div>
-      <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><FileSpreadsheet className="w-6 h-6 text-primary" /> {titulo}</h1>
-      <p className="text-sm text-muted-foreground mt-1">Planilha no modelo da RA. Cada campo é lido pelo nome da coluna ({Object.values(CAMPOS).map(rotuloColuna).join(', ')}); cada linha vira um lançamento, inclusive rateios repetidos.</p>
-    </div>
+    <CabecalhoTela grupo="Operar" titulo={titulo} ajuda={<>Planilha no modelo da RA. Cada campo é lido pelo nome da coluna ({Object.values(CAMPOS).map(rotuloColuna).join(', ')}); cada linha vira um lançamento, inclusive rateios repetidos.</>} />
 
     <div className="bg-card rounded-xl border shadow-sm p-5 space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { Aviso } from '@/components/ui/aviso';
 import { SelectBusca } from '@/components/select-busca';
 import { contasDaConciliacao, foraDaConciliacao } from '@/lib/conta-conciliacao';
@@ -605,12 +606,7 @@ export function Conciliacao() {
     <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregando} texto="Carregando o mês…" />
       <AlertaPlanilhaSisgp />
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2">
-          <GitCompareArrows className="w-6 h-6 text-primary" /> Conciliação
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">Compare movimentos bancários com lançamentos internos{carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando o mês…</span>}</p>
-      </div>
+      <CabecalhoTela grupo="Operar" titulo="Conciliação" ajuda={<>Compare movimentos bancários com lançamentos internos.</>} contexto={carregando ? <span className="inline-flex items-center gap-1"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando o mês…</span> : undefined} />
 
       <div role="tablist" aria-label="Conciliação" className="flex gap-1 border-b">
         {([['conciliar', 'Conciliar'], ['consultar', 'Consultar conciliação']] as const).map(([id, rotulo]) => (

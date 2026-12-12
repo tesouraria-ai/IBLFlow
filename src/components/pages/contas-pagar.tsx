@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { IndicadorCarregamento } from '@/components/indicador-carregamento';
 import { supabase } from '@/integrations/supabase/client';
@@ -596,7 +597,7 @@ export function ContasPagar() {
   return (
     <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregandoPeriodo} texto="Carregando o mês…" />
-      <div className="flex items-center justify-between flex-wrap gap-3"><div><div className="flex items-center gap-2"><h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><Receipt className="w-6 h-6 text-primary" /> Contas a Pagar</h1><AjudaTela /></div><p className="text-sm text-muted-foreground mt-1">Analise vencimentos e acompanhe o que já foi pago ou enviado para aprovação. Mostrando o mês selecionado no topo ({formatCompetencia(mesAno)}){carregandoPeriodo ? ' · carregando…' : ''}.</p></div><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"><Plus className="w-4 h-4" /> Novo Lançamento</button></div>
+      <div className="flex items-center justify-between flex-wrap gap-3"><CabecalhoTela grupo="Operar" titulo="Contas a Pagar" ajuda={<>Analise vencimentos e acompanhe o que já foi pago ou enviado para aprovação. Operações originadas do extrato ou com data de pagamento não entram como vencidas. “Pagar” envia ao banco para a Aprovação de pagamentos (não confirma o pagamento); no caixa Dinheiro, entra pago e conciliado na data informada.</>} contexto={<>Mostrando o mês selecionado no topo ({formatCompetencia(mesAno)}){carregandoPeriodo ? ' · carregando…' : ''}.</>} /><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"><Plus className="w-4 h-4" /> Novo Lançamento</button></div>
       <EditarLancamentoDialog m={editandoId && emEdicao && String(emEdicao.id) === String(editandoId) ? emEdicao : null} avisoResumo={avisoResumoEdicao} nomesResumo={nomesResumo} form={editForm} setForm={setEditForm} sentido="saida" planos={planosEdicao} bancos={bancos} empresas={empresas} isAdmin={isAdmin} salvando={salvandoEdicao} onSalvar={() => { if (editandoId) salvarEdicao(editandoId); }} onCancelar={cancelarEdicao} alterado={edicaoProtegida.alterado} onAtualizar={atualizarEdicao} />
       {showForm && <NovoLancamentoDialog tipo="despesa" onClose={() => setShowForm(false)} />}
 
@@ -1038,18 +1039,6 @@ function Disclosure({ nome, rotulo, alinhar = 'esquerda', painelClassName = '', 
   );
 }
 
-// "?" da tela: explicações longas ficam aqui, fora da leitura principal.
-function AjudaTela() {
-  return (
-    <span className="relative inline-flex group">
-      <button type="button" aria-label="Ajuda desta tela" aria-describedby="ajuda-contas-pagar"
-        className="w-10 h-10 -m-2 rounded-full flex items-center justify-center text-sm font-semibold text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">?</button>
-      <span role="tooltip" id="ajuda-contas-pagar" className="absolute left-0 top-full mt-1 z-30 hidden w-[min(90vw,360px)] rounded-lg border bg-popover p-3 text-xs font-normal text-popover-foreground shadow-md group-hover:block group-focus-within:block">
-        Operações originadas do extrato ou com data de pagamento não entram como vencidas. “Pagar” envia ao banco para a Aprovação de pagamentos (não confirma o pagamento); no caixa Dinheiro, entra pago e conciliado na data informada.
-      </span>
-    </span>
-  );
-}
 
 // Tom do ponto por status principal (mesmo rótulo; só a apresentação muda).
 const TOM_STATUS: Record<StatusPrincipal, TomStatus> = {
