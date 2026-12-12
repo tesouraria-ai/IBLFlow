@@ -19,17 +19,13 @@ import { cn } from '@/lib/utils';
 type Aba = 'todas' | 'atrasadas' | 'semana' | 'concluidas';
 
 const TOM_SITUACAO: Record<Situacao, TomStatus> = { atrasada: 'negativo', vence: 'alerta', no_prazo: 'info', concluida: 'positivo' };
-const COR_SITUACAO: Record<Situacao, { ponto: string; chip: string; barra: string; rotulo: string }> = {
-  atrasada: { ponto: 'bg-red-600', barra: 'bg-red-600', chip: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300', rotulo: 'Atrasada' },
-  vence: { ponto: 'bg-amber-600', barra: 'bg-amber-600', chip: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', rotulo: 'Vence em breve' },
-  no_prazo: { ponto: 'bg-blue-600', barra: 'bg-blue-600', chip: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300', rotulo: 'No prazo' },
-  concluida: { ponto: 'bg-green-600', barra: 'bg-green-600', chip: 'bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300', rotulo: 'Concluída' },
+const COR_SITUACAO: Record<Situacao, { ponto: string; barra: string; rotulo: string }> = {
+  atrasada: { ponto: 'bg-red-600', barra: 'bg-red-600', rotulo: 'Atrasada' },
+  vence: { ponto: 'bg-amber-600', barra: 'bg-amber-600', rotulo: 'Vence em breve' },
+  no_prazo: { ponto: 'bg-blue-600', barra: 'bg-blue-600', rotulo: 'No prazo' },
+  concluida: { ponto: 'bg-green-600', barra: 'bg-green-600', rotulo: 'Concluída' },
 };
-const COR_PRIORIDADE: Record<string, string> = {
-  alta: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300',
-  media: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-  baixa: 'bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300',
-};
+const TOM_PRIORIDADE: Record<string, TomStatus> = { alta: 'negativo', media: 'alerta', baixa: 'apagado' };
 const ROTULO_PRIORIDADE: Record<string, string> = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
 const CORES_AVATAR = ['bg-blue-600', 'bg-teal-600', 'bg-purple-600', 'bg-orange-600', 'bg-pink-600', 'bg-indigo-600'];
 
@@ -91,10 +87,10 @@ export function Atividades({ filtroInicial }: { filtroInicial?: 'atrasadas' }) {
   const cards = useMemo(() => {
     const mesHoje = hoje.slice(0, 7);
     return [
-      { valor: porAnalista.filter(i => i.situacao === 'atrasada').length, rotulo: 'Atrasadas', dica: 'Prazo vencido', cor: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300' },
-      { valor: porAnalista.filter(i => i.situacao === 'vence').length, rotulo: 'Vencem em 2 dias', dica: 'Atenção', cor: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' },
-      { valor: porAnalista.filter(i => !i.concluida).length, rotulo: 'Em aberto', dica: 'Todas as pendentes', cor: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300' },
-      { valor: porAnalista.filter(i => i.concluida && mesSP(i.concluidaEm) === mesHoje).length, rotulo: 'Concluídas no mês', dica: 'Neste mês', cor: 'bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300' },
+      { valor: porAnalista.filter(i => i.situacao === 'atrasada').length, rotulo: 'Atrasadas', dica: 'Prazo vencido', ponto: 'bg-negativo' },
+      { valor: porAnalista.filter(i => i.situacao === 'vence').length, rotulo: 'Vencem em 2 dias', dica: 'Atenção', ponto: 'bg-alerta' },
+      { valor: porAnalista.filter(i => !i.concluida).length, rotulo: 'Em aberto', dica: 'Todas as pendentes', ponto: 'bg-sky-600 dark:bg-sky-400' },
+      { valor: porAnalista.filter(i => i.concluida && mesSP(i.concluidaEm) === mesHoje).length, rotulo: 'Concluídas no mês', dica: 'Neste mês', ponto: 'bg-positivo' },
     ];
   }, [porAnalista, hoje]);
 
@@ -250,9 +246,9 @@ export function Atividades({ filtroInicial }: { filtroInicial?: 'atrasadas' }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {cards.map(c => (
           <div key={c.rotulo} className="rounded-2xl border border-border bg-card p-4 flex items-center gap-3.5">
-            <span className={cn('w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold shrink-0', c.cor)}>{c.valor}</span>
+            <span className="text-2xl font-bold tabular-nums leading-none shrink-0">{c.valor}</span>
             <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-sm font-semibold leading-tight">{c.rotulo}</span>
+              <span className="flex items-center gap-1.5 text-sm font-semibold leading-tight"><span aria-hidden="true" className={cn('w-[7px] h-[7px] rounded-full shrink-0', c.ponto)} />{c.rotulo}</span>
               <span className="text-xs text-muted-foreground">{c.dica}</span>
             </div>
           </div>
@@ -408,7 +404,7 @@ export function Atividades({ filtroInicial }: { filtroInicial?: 'atrasadas' }) {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 flex-wrap sm:justify-end">
-                    <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-lg', COR_PRIORIDADE[i.prioridade])}>{ROTULO_PRIORIDADE[i.prioridade]}</span>
+                    <StatusPonto tom={TOM_PRIORIDADE[i.prioridade]} texto={ROTULO_PRIORIDADE[i.prioridade]} />
                     <div className="flex flex-col items-end gap-1 min-w-[140px]">
                       <StatusPonto tom={TOM_SITUACAO[i.situacao]} texto={rotuloPrazo(i.prazo, hoje, i.concluida)} className="whitespace-nowrap text-[13px]" />
                       <span className="text-xs text-muted-foreground">{dataCurta(i.prazo)}</span>
