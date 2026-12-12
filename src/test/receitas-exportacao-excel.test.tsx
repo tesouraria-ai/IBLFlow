@@ -66,7 +66,7 @@ describe('Receitas · Exportar Excel', () => {
       rec({ valor: 999, status: 'rejeitado' }),                                                     // rejeitada: fora de todos os totais
     ];
     render(<Receitas />);
-    const totalTela = cartao('Total do período');
+    const totalTela = cartao('Todas');
     fireEvent.click(screen.getByRole('button', { name: /Exportar Excel/ }));
     await waitFor(() => expect(capturado.abas.length).toBeGreaterThan(0));
 

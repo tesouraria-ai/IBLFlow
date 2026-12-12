@@ -12,7 +12,7 @@ import { HistoricoLancamento } from '@/components/historico-lancamento';
 import { DesfazerConciliacao } from '@/components/desfazer-conciliacao';
 import { temConciliacaoParaDesfazer } from '@/lib/conciliacao-regras';
 import { useMovimentosDoPeriodo } from '@/hooks/use-periodo';
-import { formatCurrency, formatDate, movimentoPertenceEmpresa, competenciaDe, formatCompetencia, sentidoNaEdicao } from '@/lib/utils';
+import { formatCurrency, formatDate, formatNumber, plural, movimentoPertenceEmpresa, competenciaDe, formatCompetencia, sentidoNaEdicao } from '@/lib/utils';
 import { NovoLancamentoDialog } from './novo-lancamento-dialog';
 import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Banknote, DollarSign, Filter, Plus, CheckCircle, Clock, Edit2, RotateCcw, Save, Undo2, X, Download } from 'lucide-react';
 import { ReceberDialog, type ResultadoReceber } from '@/components/receber-dialog';
@@ -137,7 +137,8 @@ export function Receitas() {
     return cl.includes('RECEITA') || cl.includes('REPASSES ( C )');
   }).map((m: any) => m.planoContas).filter(Boolean))].sort(), [movimentos]);
 
-  const receitas = useMemo(() => (movimentos ?? []).filter((m: any) => {
+  // Tudo que filtra a lista exceto o status: base dos cartões de status (cada um com o valor e a quantidade).
+  const receitasSemStatus = useMemo(() => (movimentos ?? []).filter((m: any) => {
     if (!m?.dataLancamento) return false;
     if (ehVinculoDeExtrato(m)) return false; // linha do extrato já vinculada: o lançamento é o existente
     const cl = (m?.classificacao ?? '').toUpperCase();
@@ -148,6 +149,10 @@ export function Receitas() {
     if (contaFiltro !== 'Todas') { const conta = contasFiltro.find(b => String(b.id) === contaFiltro); if (!conta || !mesmaConta(m.banco, conta.nome)) return false; }
     if (planoFiltro !== 'Todos' && m?.planoContas !== planoFiltro) return false;
     if (!passaFiltroResumo(m, resumoFiltro)) return false;
+    if (searchTerm && !(m?.item ?? '').toLowerCase().includes(searchTerm.toLowerCase())) return false;
+    return true;
+  }), [movimentos, empresaSelecionada, searchTerm, recorte, modoCompetencia, planoFiltro, filialFiltro, contaFiltro, contasFiltro, resumoFiltro, versaoAcesso]);
+  const receitas = useMemo(() => receitasSemStatus.filter((m: any) => {
     // Rejeitadas: só no filtro "Rejeitadas" (fora de Todos, Recebidas, Previstas e de todos os totais).
     if ((statusFilter === 'Rejeitadas') !== lancamentoRejeitado(m)) return false;
     // Canceladas: só no filtro "Canceladas" (em Todos continuam na lista, riscadas); fora de Recebidas e Previstas.
@@ -156,9 +161,25 @@ export function Receitas() {
     const recebido = receitaExecutada(m);
     if (statusFilter === 'Recebidas' && (!recebido || cancelada)) return false;
     if (statusFilter === 'Previstas' && (recebido || cancelada)) return false;
-    if (searchTerm && !(m?.item ?? '').toLowerCase().includes(searchTerm.toLowerCase())) return false;
     return true;
-  }), [movimentos, empresaSelecionada, statusFilter, searchTerm, recorte, modoCompetencia, planoFiltro, filialFiltro, contaFiltro, contasFiltro, resumoFiltro, versaoAcesso]);
+  }), [receitasSemStatus, statusFilter]);
+  // Cartões de status: quantidade e valor de cada um, respeitando os demais filtros.
+  // Recebidas, Previstas e Todas seguem os totais do período (fora dos totais não entra); Canceladas e Rejeitadas somam tudo.
+  const cartoesStatus = useMemo(() => {
+    const r: Record<'Todos' | 'Recebidas' | 'Previstas' | 'Canceladas' | 'Rejeitadas', { qtd: number; valor: number }> = {
+      Todos: { qtd: 0, valor: 0 }, Recebidas: { qtd: 0, valor: 0 }, Previstas: { qtd: 0, valor: 0 }, Canceladas: { qtd: 0, valor: 0 }, Rejeitadas: { qtd: 0, valor: 0 },
+    };
+    const soma = (k: keyof typeof r, m: any, somarValor: boolean) => { r[k].qtd += 1; if (somarValor) r[k].valor += valorLancamento(m); };
+    for (const m of receitasSemStatus as any[]) {
+      const valorEntraTotais = !foraDosTotais(m);
+      if (lancamentoRejeitado(m)) { soma('Rejeitadas', m, true); continue; }
+      soma('Todos', m, valorEntraTotais);
+      if (receitaCancelada(m)) soma('Canceladas', m, true);
+      else if (receitaExecutada(m)) soma('Recebidas', m, valorEntraTotais);
+      else soma('Previstas', m, valorEntraTotais);
+    }
+    return r;
+  }, [receitasSemStatus]);
   // Ordenação por coluna (Data e Valor): crescente → decrescente → ordem padrão; trocar a ordem mantém a página.
   const [ordem, setOrdem] = useState<Ordem>(null);
   const receitasOrdenadas = useMemo(() => ordenarLancamentos(receitas as any[], ordem, (m, c) => c === 'status' ? (lancamentoRejeitado(m) ? 'Rejeitada' : receitaCancelada(m) ? 'Cancelada' : receitaExecutada(m) ? 'Recebida' : 'Prevista') : String(m[c] ?? '')), [receitas, ordem]);
@@ -396,10 +417,22 @@ export function Receitas() {
         ))}
       </div>
       {aba === 'resumo' ? <ResumoPorTipo periodo={periodo} onPeriodo={setPeriodo} /> : <>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3" data-cartoes><MiniCard label="Total do período" value={v(recebidas + previstas)} color="text-foreground" /><MiniCard label="Recebidas/extrato" value={v(recebidas)} color="text-green-700" /><MiniCard label="Previstas" value={v(previstas)} color="text-blue-700" /><MiniCard label="Receitas exibidas" value={v(receitas.length, String)} color="text-foreground" /></div>
-      <div className="bg-card rounded-xl border shadow-sm p-4 space-y-3"><div className="flex items-center gap-2"><Filter className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">Filtros de receitas</span></div><div className="flex items-end gap-3 flex-wrap"><FiltroPeriodoMes mes={mesAno} periodo={periodo} onChange={setPeriodo} /><label className="text-sm space-y-1"><span>Tipo/status</span><SelectBusca value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="field"><option>Todos</option><option>Recebidas</option><option>Previstas</option><option>Canceladas</option><option>Rejeitadas</option></SelectBusca></label><label className="text-sm space-y-1"><span>Plano de contas</span><SelectBusca value={planoFiltro} onChange={e => setPlanoFiltro(e.target.value)} className="field"><option>Todos</option>{planos.map(p => <option key={p}>{p}</option>)}</SelectBusca></label><label className="text-sm space-y-1"><span>Filial</span><SelectBusca aria-label="Filtrar por filial" value={filialFiltro} onChange={e => setFilialFiltro(e.target.value)} className="field"><option>Todas</option>{filiaisFiltro.map(f => <option key={f}>{f}</option>)}</SelectBusca></label><label className="text-sm space-y-1"><span>Conta bancária</span><SelectBusca aria-label="Filtrar por conta bancária" value={contaFiltro} onChange={e => setContaFiltro(e.target.value)} className="field"><option value="Todas">Todas</option>{contasFiltro.map(b => <option key={b.id} value={String(b.id)}>{b.empresaNome} — {b.nome}</option>)}</SelectBusca></label>{podeResumo && <label className="text-sm space-y-1"><span>Resumo do fechamento</span><SelectBusca aria-label="Filtrar por resumo do fechamento" value={resumoFiltro} onChange={e => setResumoFiltro(e.target.value as FiltroResumo)} className="field"><option value="Todos">Todos</option><option value="Sim">Entra no resumo</option><option value="Não">Não entra</option></SelectBusca></label>}<input type="text" placeholder="Buscar descrição..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="field flex-1 min-w-[220px]" /></div></div>
+      <div role="tablist" aria-label="Receitas" className="grid grid-cols-2 md:grid-cols-5 gap-3" data-cartoes>
+        {([['Todos', 'Todas'], ['Recebidas', 'Recebidas'], ['Previstas', 'Previstas'], ['Canceladas', 'Canceladas'], ['Rejeitadas', 'Rejeitadas']] as const).map(([valor, rotulo]) => {
+          const ativo = statusFilter === valor; const c = cartoesStatus[valor];
+          return (
+            <button key={valor} type="button" role="tab" aria-selected={ativo} onClick={() => setStatusFilter(valor)}
+              className={`rounded-xl border bg-card p-3 text-left transition ${ativo ? 'border-grafite shadow-sm' : 'border-border hover:border-muted-foreground'}`}>
+              <span className="block text-xs text-muted-foreground">{rotulo}</span>
+              <span className="block font-mono text-lg font-semibold tabular-nums">{v(c.valor)}</span>
+              <span className="block text-xs text-muted-foreground" data-qtd-status={valor}>{formatNumber(c.qtd)} {plural(c.qtd, 'lançamento', 'lançamentos')}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="bg-card rounded-xl border shadow-sm p-4 space-y-3"><div className="flex items-center gap-2"><Filter className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">Filtros de receitas</span></div><div className="flex items-end gap-3 flex-wrap"><FiltroPeriodoMes mes={mesAno} periodo={periodo} onChange={setPeriodo} /><label className="text-sm space-y-1"><span>Plano de contas</span><SelectBusca value={planoFiltro} onChange={e => setPlanoFiltro(e.target.value)} className="field"><option>Todos</option>{planos.map(p => <option key={p}>{p}</option>)}</SelectBusca></label><label className="text-sm space-y-1"><span>Filial</span><SelectBusca aria-label="Filtrar por filial" value={filialFiltro} onChange={e => setFilialFiltro(e.target.value)} className="field"><option>Todas</option>{filiaisFiltro.map(f => <option key={f}>{f}</option>)}</SelectBusca></label><label className="text-sm space-y-1"><span>Conta bancária</span><SelectBusca aria-label="Filtrar por conta bancária" value={contaFiltro} onChange={e => setContaFiltro(e.target.value)} className="field"><option value="Todas">Todas</option>{contasFiltro.map(b => <option key={b.id} value={String(b.id)}>{b.empresaNome} — {b.nome}</option>)}</SelectBusca></label>{podeResumo && <label className="text-sm space-y-1"><span>Resumo do fechamento</span><SelectBusca aria-label="Filtrar por resumo do fechamento" value={resumoFiltro} onChange={e => setResumoFiltro(e.target.value as FiltroResumo)} className="field"><option value="Todos">Todos</option><option value="Sim">Entra no resumo</option><option value="Não">Não entra</option></SelectBusca></label>}<input type="text" placeholder="Buscar descrição..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="field flex-1 min-w-[220px]" /></div></div>
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
-        <div className="flex items-center justify-end gap-2 px-3 py-2 border-b"><button type="button" onClick={exportarExcel} disabled={receitasOrdenadas.length === 0 || exportando} aria-label="Exportar Excel" className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted disabled:opacity-50 flex items-center gap-1.5"><Download className="w-4 h-4" /> {exportando ? 'Exportando…' : 'Exportar Excel'}</button><SeletorColunas colunas={colunasDef} ctl={colunas} /></div>
+        <div className="flex items-center justify-end gap-2 px-3 py-2 border-b"><span className="mr-auto text-sm text-muted-foreground" data-qtd-receitas>{formatNumber(receitasOrdenadas.length)} {plural(receitasOrdenadas.length, 'receita', 'receitas')}</span><button type="button" onClick={exportarExcel} disabled={receitasOrdenadas.length === 0 || exportando} aria-label="Exportar Excel" className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted disabled:opacity-50 flex items-center gap-1.5"><Download className="w-4 h-4" /> {exportando ? 'Exportando…' : 'Exportar Excel'}</button><SeletorColunas colunas={colunasDef} ctl={colunas} /></div>
         {marcados.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b bg-primary/5" role="toolbar" aria-label="Ações nos selecionados">
             <span className="text-sm font-medium" data-resumo-selecao>{marcados.length} selecionada(s) · {formatCurrency(totalExibido(marcados))}</span>

@@ -59,7 +59,8 @@ beforeEach(() => {
 
 const cartao = (rotulo: string) => within(document.querySelector('[data-cartoes]') as HTMLElement).getByText(rotulo).nextElementSibling!.textContent!.replace(/\s/g, ' ');
 const linha = (item: string) => [...document.querySelectorAll('tbody tr')].find(tr => tr.textContent!.includes(item)) as HTMLElement | undefined;
-const filtroStatus = () => screen.getAllByRole('combobox').find(s => [...(s as HTMLSelectElement).options].some(o => o.value === 'Rejeitadas')) as HTMLSelectElement;
+// Cartões de status (role=tab): clicar troca o filtro; o nome do cartão começa pelo rótulo.
+const filtrarPor = (rotulo: string) => fireEvent.click(within(document.querySelector('[data-cartoes]') as HTMLElement).getByRole('tab', { name: new RegExp(`^${rotulo}`) }));
 
 describe('receita cancelada na tela Receitas', () => {
   it('mostra o selo "Cancelada" (não "Recebida"), com o tooltip da fórmula', () => {
@@ -79,30 +80,30 @@ describe('receita cancelada na tela Receitas', () => {
     expect(linha('Estornada SISGP')!.querySelector('[data-status-cancelada]')!.getAttribute('title')).toBe('Estornada no SISGP em 24/11');
   });
 
-  it('filtro Tipo/status: em Todos aparece (riscada); em Recebidas e Previstas não; em Canceladas aparece sozinha', () => {
+  it('cartões de status: em Todas aparece (riscada); em Recebidas e Previstas não; em Canceladas aparece sozinha', () => {
     sb.movimentos = [rec({ item: 'Recebida OK', dataPagamento: '2026-11-10', status: 'conciliado', conciliadoCom: 'X' }), rec({ item: 'Prevista OK', valor: 40 }), cancelada({ item: 'Cancelada X' })];
     render(<Receitas />);
-    expect([...filtroStatus().options].map(o => o.value)).toContain('Canceladas');
+    expect(within(document.querySelector('[data-cartoes]') as HTMLElement).getByRole('tab', { name: /^Canceladas/ })).toBeTruthy();
     expect(linha('Cancelada X')).toBeDefined();                                    // Todos
-    fireEvent.change(filtroStatus(), { target: { value: 'Recebidas' } });
+    filtrarPor('Recebidas');
     expect(linha('Cancelada X')).toBeUndefined();
     expect(linha('Recebida OK')).toBeDefined();
-    fireEvent.change(filtroStatus(), { target: { value: 'Previstas' } });
+    filtrarPor('Previstas');
     expect(linha('Cancelada X')).toBeUndefined();
     expect(linha('Prevista OK')).toBeDefined();
-    fireEvent.change(filtroStatus(), { target: { value: 'Canceladas' } });
+    filtrarPor('Canceladas');
     expect(linha('Cancelada X')).toBeDefined();
     expect(linha('Recebida OK')).toBeUndefined();
     expect(linha('Prevista OK')).toBeUndefined();
   });
 
-  it('os totais não mudam com a cancelada: Recebidas/extrato e Total do período sem ela', () => {
+  it('os totais não mudam com a cancelada: cartões Recebidas e Todas sem ela', () => {
     sb.movimentos = [rec({ item: 'Recebida OK', dataPagamento: '2026-11-10', status: 'conciliado', conciliadoCom: 'X', valor: 300 }), rec({ item: 'Prevista OK', valor: 40 }), cancelada({ item: 'Cancelada X', valor: 700 })];
     render(<Receitas />);
-    expect(cartao('Recebidas/extrato')).toMatch(/R\$ 300,00/);
-    expect(cartao('Total do período')).toMatch(/R\$ 340,00/);
-    fireEvent.change(filtroStatus(), { target: { value: 'Canceladas' } });
-    expect(cartao('Recebidas/extrato')).toMatch(/R\$ 0,00/);                       // a lista de canceladas não soma nos totais
+    expect(cartao('Recebidas')).toMatch(/R\$ 300,00/);
+    expect(cartao('Todas')).toMatch(/R\$ 340,00/);
+    filtrarPor('Canceladas');
+    expect(cartao('Recebidas')).toMatch(/R\$ 300,00/);                             // cada cartão ignora o próprio filtro de status
   });
 
   it('linha cancelada: sem Receber, sem Desfazer recebimento e sem Rejeitar; com Editar e Histórico', () => {

@@ -79,12 +79,12 @@ beforeEach(() => {
 describe('Receitas · filtro De/Até nas duas abas', () => {
   it('Lançamentos: lista e totais do período; o período continua ao trocar de aba; Resumo mostra o período no topo', async () => {
     render(<Receitas />);
-    const exibidas = () => document.querySelector('[data-cartoes]')!.textContent!;
-    expect(exibidas()).toMatch(/Receitas exibidas9/);
+    const exibidas = () => document.querySelector('[data-qtd-receitas]')!.textContent!;
+    expect(exibidas()).toMatch(/^9 receitas$/);
     fireEvent.change(screen.getByLabelText('Data inicial do período'), { target: { value: '2026-11-05' } });
     fireEvent.change(screen.getByLabelText('Data final do período'), { target: { value: '2026-11-07' } });
     // Caixa: pela data de pagamento (a prevista, sem pagamento, sai do período).
-    expect(exibidas()).toMatch(/Receitas exibidas5/);
+    expect(exibidas()).toMatch(/^5 receitas$/);
     expect(document.querySelector('[data-periodo-receitas]')!.textContent).toBe('05/11 a 07/11/2026');
     fireEvent.click(screen.getByRole('tab', { name: 'Resumo por tipo' }));
     expect((await screen.findByText(/^Período:/)).textContent).toBe('Período: 05/11 a 07/11/2026');
@@ -95,6 +95,6 @@ describe('Receitas · filtro De/Até nas duas abas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mês inteiro' }));
     expect(screen.getByText(/^Período:/).textContent).toBe('Período: 01/11 a 30/11/2026');
     fireEvent.click(screen.getByRole('tab', { name: 'Lançamentos' }));
-    expect(exibidas()).toMatch(/Receitas exibidas9/);
+    expect(exibidas()).toMatch(/^9 receitas$/);
   });
 });
