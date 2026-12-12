@@ -54,10 +54,16 @@ const ESPERADO: Record<string, string[]> = {
 };
 
 const linhas = () => [...screen.getByRole('table', { name: 'Contas a pagar' }).querySelectorAll('tbody [data-descricao]')].map(d => d.textContent!).sort();
-const cartao = (rotulo: string) => [...document.querySelectorAll('[data-cartoes] p')].find(p => p.textContent === rotulo)!.parentElement!.querySelector('[data-valor-cartao]')!.textContent;
+const ROTULO_CARTAO: Record<string, string> = { 'Vencido sem pagamento': 'Vencidos', 'Pago (não conciliado)': 'Pagos não conciliados' };
+const cartao = (rotulo: string) => rotulo === 'Lançamentos exibidos'
+  ? document.querySelector('[data-qtd-lancamentos]')!.textContent
+  : document.querySelector(`[data-cartao-pagamento="${ROTULO_CARTAO[rotulo] ?? rotulo}"] .font-mono`)!.textContent;
+// Pagamento agora são cartões (role=tab): clicar no cartão equivale ao antigo select.
+const clicarPagamento = (valor: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp('^' + valor) }));
+const tabSelecionada = () => document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-cartao-pagamento');
+const opcoesPagamento = () => [...document.querySelectorAll('[role="tab"]')].map(t => t.getAttribute('data-cartao-pagamento'));
 const rodape = () => { const tf = document.querySelector('tfoot')!; return { texto: tf.textContent!, total: tf.querySelector('[data-total]')!.textContent }; };
-const situacao = () => screen.getByRole('combobox', { name: 'Situação' }) as HTMLSelectElement;
-const pagamento = () => screen.getByRole('combobox', { name: 'Pagamento' }) as HTMLSelectElement;
+const situacao = () => screen.getByLabelText('Situação') as HTMLSelectElement;
 const OPCOES_SITUACAO = ['Todas', 'Pendente', 'Válida', 'Selecionada', 'Enviado ao banco', 'Recusada', 'Cancelada'];
 const escolher = (valor: string) => fireEvent.change(situacao(), { target: { value: valor } });
 
@@ -121,14 +127,13 @@ describe('regra do filtro Situação', () => {
 });
 
 describe('Contas a Pagar: filtro Situação', () => {
-  it('fica ao lado do Pagamento, começa em Todas e mostra tudo; cada situação filtra a lista', () => {
+  it('Situação e Pagamento na mesma tela, começa em Todas e mostra tudo; cada situação filtra a lista', () => {
     sb.movimentos = cenario();
     render(<ContasPagar />);
-    expect(pagamento().closest('label')!.nextElementSibling).toBe(situacao().closest('label'));   // ao lado do Pagamento
-    expect(pagamento().closest('label')!.querySelector('span')!.textContent).toBe('Pagamento');
+    fireEvent.click(screen.getByRole('button', { name: /^Situação/ }));
     expect(situacao().closest('label')!.querySelector('span')!.textContent).toBe('Situação');
     expect([...situacao().options].map(o => o.textContent)).toEqual(OPCOES_SITUACAO);
-    expect([...pagamento().options].map(o => o.textContent)).toEqual([...FILTROS_STATUS_CONTAS_PAGAR]);
+    expect(opcoesPagamento()).toEqual([...FILTROS_STATUS_CONTAS_PAGAR]);
     expect(situacao().value).toBe('todas');
     expect(linhas()).toEqual([...TODAS].sort());
     for (const [filtro, itens] of Object.entries(ESPERADO)) {
@@ -169,18 +174,18 @@ describe('Contas a Pagar: filtro Situação', () => {
     expect(linhas()).toEqual(['Válida futura']);
     // Com o Pagamento
     fireEvent.change(screen.getByLabelText('Vencimento de'), { target: { value: '2026-11-01' } });
-    fireEvent.change(pagamento(), { target: { value: 'Vencidos' } });
+    clicarPagamento('Vencidos');
     expect(linhas()).toEqual(['Válida vencida']);
-    fireEvent.change(pagamento(), { target: { value: 'Em aberto' } });
+    clicarPagamento('Em aberto');
     expect(linhas()).toEqual(['Válida futura', 'Válida vencida']);
     // Com a busca
-    fireEvent.change(screen.getByPlaceholderText('Buscar descrição, banco, plano ou valor...'), { target: { value: 'futura' } });
+    fireEvent.change(screen.getByPlaceholderText('Buscar fornecedor, descrição, valor ou ID…'), { target: { value: 'futura' } });
     expect(linhas()).toEqual(['Válida futura']);
     // Todas volta a mostrar o que os demais filtros deixam (Em aberto + busca "futura")
     escolher('todas');
     expect(linhas()).toEqual(['Válida futura']);
-    fireEvent.change(screen.getByPlaceholderText('Buscar descrição, banco, plano ou valor...'), { target: { value: '' } });
-    fireEvent.change(pagamento(), { target: { value: 'Todos' } });
+    fireEvent.change(screen.getByPlaceholderText('Buscar fornecedor, descrição, valor ou ID…'), { target: { value: '' } });
+    clicarPagamento('Todos');
     expect(linhas()).toEqual([...TODAS].sort());
   });
 
@@ -197,15 +202,15 @@ describe('Contas a Pagar: filtro Situação', () => {
       'Pagos não conciliados': ['Paga 1'],
     };
     for (const [opcao, itens] of Object.entries(esperado)) {
-      fireEvent.change(pagamento(), { target: { value: opcao } });
+      clicarPagamento(opcao);
       expect(linhas()).toEqual(itens);
     }
     // combinação: Em aberto + Situação Recusada
-    fireEvent.change(pagamento(), { target: { value: 'Em aberto' } });
+    clicarPagamento('Em aberto');
     escolher('recusada');
     expect(linhas()).toEqual(['Em aberto 1']);
     // pagos não aparecem em nenhuma situação, só em Todas
-    fireEvent.change(pagamento(), { target: { value: 'Pagos não conciliados' } });
+    clicarPagamento('Pagos não conciliados');
     for (const s of ['pendente', 'valida', 'selecionada', 'enviado', 'recusada', 'cancelada']) { escolher(s); expect(linhas()).toEqual([]); }
     escolher('todas');
     expect(linhas()).toEqual(['Paga 1']);
@@ -215,7 +220,7 @@ describe('Contas a Pagar: filtro Situação', () => {
     guardarFiltrosContasPagar({ mes: '2026-11', dataInicial: '2026-11-01', dataFinal: '2026-11-30', status: 'Em aberto', busca: '', opcaoPag: '', pagDe: '', pagAte: '', classificacoes: [], planos: [], ordem: null as any });
     sb.movimentos = cenario();
     render(<ContasPagar />);
-    expect(pagamento().value).toBe('Em aberto');
+    expect(tabSelecionada()).toBe('Em aberto');
     expect(linhas()).toEqual(['Em aberto 1', 'Pendente 1', 'Selecionada 1', 'Válida futura', 'Válida vencida']);
   });
 
@@ -225,7 +230,7 @@ describe('Contas a Pagar: filtro Situação', () => {
       guardarFiltrosContasPagar({ mes: '2026-11', dataInicial: '2026-11-01', dataFinal: '2026-11-30', status: antigo, situacao: 'em_aberto', busca: '', opcaoPag: '', pagDe: '', pagAte: '', classificacoes: [], planos: [], ordem: null as any });
       sb.movimentos = cenario();
       render(<ContasPagar />);
-      expect(pagamento().value).toBe('Todos');
+      expect(tabSelecionada()).toBe('Todos');
       expect(situacao().value).toBe('todas');
       expect(linhas()).toEqual([...TODAS].sort());
     }

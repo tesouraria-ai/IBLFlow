@@ -73,7 +73,7 @@ describe('Contas a Pagar · Exportar Excel', () => {
       mov({ item: 'Água loja', planoContas: 'Água', valor: 80 }),
       mov({ item: 'Energia cancelada', valor: 40, situacaoPagamento: 'cancelada' }),
     ]);
-    fireEvent.change(screen.getByPlaceholderText(/Buscar descrição/), { target: { value: 'Energia' } });
+    fireEvent.change(screen.getByPlaceholderText(/Buscar fornecedor/), { target: { value: 'Energia' } });
     await waitFor(() => expect(screen.queryByText('Água loja')).toBeNull());
     fireEvent.click(botaoExcel());
     await waitFor(() => expect(capturado.abas.length).toBeGreaterThan(0));

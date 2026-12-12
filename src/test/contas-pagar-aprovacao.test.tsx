@@ -63,7 +63,14 @@ function abrir(movimentos: Movimento[]) {
 const ev = (m: Movimento, status: 'aprovado' | 'recusado', criadoEm: string, motivo?: string) =>
   ({ movimentoId: String(m.id), status, motivo: motivo ?? null, fotografia: fotografia(m), usuarioNome: 'Muriell', criadoEm });
 const linhaDe = (item: string) => screen.getByText(item).closest('tr')!;
-const cartao = (rotulo: string) => [...document.querySelectorAll('[data-cartoes] p')].find(p => p.textContent === rotulo)!.parentElement!.querySelector('p:last-child')!.textContent;
+const ROTULO_CARTAO: Record<string, string> = { 'Vencido sem pagamento': 'Vencidos', 'Pago (não conciliado)': 'Pagos não conciliados' };
+const cartao = (rotulo: string) => rotulo === 'Lançamentos exibidos'
+  ? document.querySelector('[data-qtd-lancamentos]')!.textContent
+  : document.querySelector(`[data-cartao-pagamento="${ROTULO_CARTAO[rotulo] ?? rotulo}"] .font-mono`)!.textContent;
+// Pagamento agora são cartões (role=tab): clicar no cartão equivale ao antigo select.
+const clicarPagamento = (valor: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp('^' + valor) }));
+const tabSelecionada = () => document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-cartao-pagamento');
+const opcoesPagamento = () => [...document.querySelectorAll('[role="tab"]')].map(t => t.getAttribute('data-cartao-pagamento'));
 
 beforeEach(() => {
   cleanup(); n = 0; sb.eventos = []; sb.inseridos = []; atualizacoes.length = 0;
@@ -321,21 +328,21 @@ describe('Contas a Pagar · filtro Pagamento (antes Status)', () => {
     try {
       const l = montar();
       abrir(Object.values(l));
-      const select = screen.getByRole('combobox', { name: 'Pagamento' }) as HTMLSelectElement;
-      expect([...select.options].map(o => o.textContent)).toEqual([...FILTROS_STATUS_CONTAS_PAGAR]);
+      expect(opcoesPagamento()).toEqual([...FILTROS_STATUS_CONTAS_PAGAR]);
       expect([...FILTROS_STATUS_CONTAS_PAGAR]).toEqual(['Todos', 'Em aberto', 'Vencidos', 'A vencer', 'Conciliado', 'Pagos não conciliados', 'Baixada no IXC — falta conciliar']);
       await waitFor(() => expect(linhaDe('F aprovado').querySelector('[data-status]')!.getAttribute('data-status')).toBe('aprovado'));
       const itens = () => [...document.querySelectorAll('tbody [data-descricao]')].map(b => b.textContent).sort();
       const valorDe = (item: string) => Object.values(l).find(m => m.item === item)!.valor;
       for (const [filtro, esperados] of Object.entries(ESPERADO)) {
-        fireEvent.change(select, { target: { value: filtro } });
+        clicarPagamento(filtro);
         await waitFor(() => expect(itens()).toEqual([...esperados].sort()));
         expect(cartao('Lançamentos exibidos')).toBe(String(esperados.length));
-        const conc = esperados.filter(i => i === 'F conciliado').reduce((t, i) => t + valorDe(i), 0);
-        expect(cartao('Conciliado')).toBe(formatCurrency(conc));
+        // Cada cartão ignora o próprio filtro: o escolhido mostra o total da lista.
+        const total = esperados.reduce((t, i) => t + valorDe(i), 0);
+        expect(document.querySelector(`[data-cartao-pagamento="${filtro}"] .font-mono`)!.textContent).toBe(formatCurrency(total));
         if (filtro === 'Conciliado') for (const i of esperados) expect(linhaDe(i).querySelector('[data-status]')!.textContent).toBe('Conciliado');
       }
-      fireEvent.change(select, { target: { value: 'Todos' } });
+      clicarPagamento('Todos');
     } finally { vi.useRealTimers();
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-15T12:00:00-03:00') });; }
   });
@@ -366,13 +373,13 @@ describe('Contas a Pagar · filtro Pagamento (antes Status)', () => {
       abrir(Object.values(montar()));
       await waitFor(() => expect(linhaDe('F aprovado').querySelector('[data-status]')!.getAttribute('data-status')).toBe('aprovado'));
       const itens = () => [...document.querySelectorAll('tbody [data-descricao]')].map(b => b.textContent).sort();
-      const situacao = screen.getByRole('combobox', { name: 'Situação' });
+      const situacao = screen.getByLabelText('Situação');
       fireEvent.change(situacao, { target: { value: 'enviado' } });
       await waitFor(() => expect(itens()).toEqual(['F aprovado', 'F enviado']));
       fireEvent.change(situacao, { target: { value: 'recusada' } });
       await waitFor(() => expect(itens()).toEqual(['F recusado']));
       // combina com o Pagamento: Recusada + Conciliado = nada
-      fireEvent.change(screen.getByRole('combobox', { name: 'Pagamento' }), { target: { value: 'Conciliado' } });
+      clicarPagamento('Conciliado');
       await waitFor(() => expect(itens()).toEqual([]));
     } finally { vi.useRealTimers(); }
   });

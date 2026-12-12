@@ -59,6 +59,7 @@ function abrir() {
   sb.movimentos = MOVS();
   useStore.setState({ mesAno: '2026-08', empresaSelecionada: 'Todas', modoCompetencia: false, dataReferencia: 'pagamento', bancos: [], planoDespesas: PLANOS } as any);
   const tela = render(<ContasPagar />);
+  fireEvent.click(screen.getByRole('button', { name: /^Mais filtros/ }));
   // Estes testes são de Plano de contas: vencimento no mês do fixture (agosto), como o topo fazia antes.
   fireEvent.change(screen.getByLabelText('Período de vencimento'), { target: { value: 'personalizado' } });
   fireEvent.change(screen.getByLabelText('Vencimento de'), { target: { value: '2026-08-01' } });
@@ -91,7 +92,7 @@ describe('Contas a Pagar: filtros de Classificação e Plano', () => {
     marcar('Plano de contas', 'Publicidade e Propaganda (Marketing)');
     await waitFor(() => expect(itens().sort()).toEqual(['Anúncio', 'Contador']));
     expect(total()).toBe(formatCurrency(1750.5));
-    expect([...document.querySelectorAll('[data-cartoes] p')].find(p => p.textContent === 'Lançamentos exibidos')!.parentElement!.textContent).toContain('2');
+    expect(document.querySelector('[data-qtd-lancamentos]')!.textContent).toBe('2');
   });
 
   it('RETIRADAS DOS SÓCIOS + Retirada Victor Oliveira: só as retiradas do Victor; Limpar filtros zera tudo', async () => {
@@ -103,7 +104,7 @@ describe('Contas a Pagar: filtros de Classificação e Plano', () => {
     marcar('Plano de contas', 'Retirada Victor Oliveira');
     await waitFor(() => expect(itens()).toEqual(['Retirada do Victor']));
     fireEvent.change(screen.getByLabelText('Vencimento de'), { target: { value: '2026-08-25' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar tudo' }));
     // Limpar volta o vencimento para "Mês atual" (setembro, pela data fixa deste teste) e zera Classificação e Plano.
     expect((screen.getByLabelText('Período de vencimento') as HTMLSelectElement).value).toBe('mes');
     expect(screen.getByRole('button', { name: 'Filtro Classificação' }).textContent).toBe('Todos');

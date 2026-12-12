@@ -14,7 +14,7 @@ import { chaveDeBusca, competenciasDaLista, DICA_TUDO_INDISPONIVEL, intervaloPag
 import { competenciaDe, formatCompetencia } from '@/lib/utils';
 import { ehRepasseSaida, formatCurrency, formatDate, movimentoPertenceEmpresa, sentidoNaEdicao } from '@/lib/utils';
 import { NovoLancamentoDialog } from './novo-lancamento-dialog';
-import { Receipt, Filter, Plus, CheckCircle, Send, Clock, Edit2, Save, X, ThumbsUp, Ban } from 'lucide-react';
+import { Receipt, Filter, Plus, CheckCircle, Send, Clock, Edit2, Save, X, ThumbsUp, Ban, Search, ChevronDown } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { PagarDialog, type ResultadoPagar } from '@/components/pagar-dialog';
@@ -246,15 +246,16 @@ export function ContasPagar() {
   const decisoesAprovacao = useDecisoesAprovacao(idsEnviados);
   // Status e Situação de pagamento combinam entre si e com os demais filtros (vencimento, busca, classificação, plano,
   // data de pagamento); cards e rodapé usam a lista resultante.
-  const despesasBase = useMemo(() => despesasSemStatus.filter((m: any) =>
-    (statusFilter === 'Todos' || passaFiltroStatus(m, statusFilter, decisoesAprovacao, hoje)) && passaFiltroSituacao(m, situacaoFilter, decisoesAprovacao, hoje) && passaFiltroTipoDespesa(m, tipoFiltro)),
-    [despesasSemStatus, statusFilter, situacaoFilter, decisoesAprovacao, hoje, tipoFiltro]);
+  const despesasSemPagamento = useMemo(() => despesasSemStatus.filter((m: any) => passaFiltroSituacao(m, situacaoFilter, decisoesAprovacao, hoje) && passaFiltroTipoDespesa(m, tipoFiltro)),
+    [despesasSemStatus, situacaoFilter, decisoesAprovacao, hoje, tipoFiltro]);
+  const despesasBase = useMemo(() => despesasSemPagamento.filter((m: any) => statusFilter === 'Todos' || passaFiltroStatus(m, statusFilter, decisoesAprovacao, hoje)),
+    [despesasSemPagamento, statusFilter, decisoesAprovacao, hoje]);
 
   // Filtro por data de pagamento (combina com os demais) e ordenação por coluna (mantida ao trocar filtros).
   // Classificação e Plano (seleção múltipla; "OU" dentro de cada um, "E" com os demais filtros).
   const opcoesClassificacao = useMemo(() => classificacoesDosLancamentos(despesasBase), [despesasBase]);
   const gruposPlano = useMemo(() => planosAgrupados(planoDespesas ?? []), [planoDespesas]);
-  const despesasClassPlano = useMemo(() => despesasBase.filter((m: any) => passaClassificacaoEPlano(m, classificacoesSel, planosSel) && (!soPlanoAConferir || !!m?.sisgp?.planoConferir) && (!soValorEstimado || !!m?.sisgp?.valorEstimado || !!m?.sisgp?.valorAdefinir) && (competenciaFiltro === 'todas' || competenciaDe(m) === competenciaFiltro)), [despesasBase, classificacoesSel, planosSel, soPlanoAConferir, soValorEstimado, competenciaFiltro]);
+  const despesasClassPlano = useMemo(() => despesasBase.filter((m: any) => passaOutrosFiltros(m, { classificacoesSel, planosSel, soPlanoAConferir, soValorEstimado, competenciaFiltro })), [despesasBase, classificacoesSel, planosSel, soPlanoAConferir, soValorEstimado, competenciaFiltro]);
   const { dentro: despesasPagas, semData: semDataPagamento } = useMemo(() => filtrarPorPagamento(despesasClassPlano, intervaloPag.de, intervaloPag.ate), [despesasClassPlano, intervaloPag]);
   // Coluna escolhida no cabeçalho: a lista inteira nessa ordem (em aberto e pagas juntas). Sem coluna escolhida: primeiro
   // as despesas em aberto (qualquer situação), por vencimento crescente (desempate: data de pagamento, depois id); depois
@@ -460,18 +461,45 @@ export function ContasPagar() {
     catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível ler os lançamentos.'); }
   };
 
-  const totalVencido = despesas.filter((m: any) => !executada(m) && !ehCancelada(m) && (m?.dataVencimento ?? '') < hoje).reduce((s: number, m: any) => s + valorLancamento(m), 0);
-  const totalAberto = despesas.filter((m: any) => !executada(m) && !ehCancelada(m)).reduce((s: number, m: any) => s + valorLancamento(m), 0);
   // Canceladas (pagas ou não) ficam na lista (Status "Cancelado"), mas fora de todos os totais: cards, "Lançamentos
   // exibidos" e rodapé. Com a Situação "Cancelada", contam (é a lista delas).
   const soCanceladas = situacaoFilter === 'cancelada';
   const despesasNosTotais = useMemo(() => (soCanceladas ? despesas : despesas.filter((m: any) => !ehCancelada(m))), [despesas, soCanceladas]);
   const qtdExibidos = despesasNosTotais.length;
+  // Cartões de Pagamento: cada opção com total e quantidade, respeitando os demais filtros (só o próprio Pagamento fica de fora).
+  const cartoesPagamento = useMemo(() => {
+    const outros = { classificacoesSel, planosSel, soPlanoAConferir, soValorEstimado, competenciaFiltro };
+    return FILTROS_STATUS_CONTAS_PAGAR.map(opcao => {
+      const dasStatus = despesasSemPagamento.filter((m: any) => opcao === 'Todos' || passaFiltroStatus(m, opcao, decisoesAprovacao, hoje)).filter((m: any) => passaOutrosFiltros(m, outros));
+      const { dentro } = filtrarPorPagamento(dasStatus, intervaloPag.de, intervaloPag.ate);
+      // Conciliado: repasse conciliado (REPASSES ( D )) fica fora do cartão, como antes; segue na lista e no rodapé.
+      const nosTotais = (soCanceladas ? dentro : dentro.filter((m: any) => !ehCancelada(m))).filter((m: any) => opcao !== 'Conciliado' || !ehRepasseSaida(m));
+      return { opcao, qtd: nosTotais.length, total: totalExibido(nosTotais) };
+    });
+  }, [despesasSemPagamento, decisoesAprovacao, hoje, classificacoesSel, planosSel, soPlanoAConferir, soValorEstimado, competenciaFiltro, intervaloPag, soCanceladas]);
+  // Filtros fora do padrão, como chips; "Mais filtros" mostra quantos são avançados.
+  const avancados = [opcaoPag !== '', competenciaFiltro !== 'todas', classificacoesSel.length > 0, planosSel.length > 0, filialFiltro !== 'Todas', podeResumo && resumoFiltro !== 'Todos', tipoFiltro !== 'Todos', soPlanoAConferir, soValorEstimado].filter(Boolean).length;
+  const limparAvancados = () => {
+    setOpcaoPag(''); setPagDe(''); setPagAte(''); setCompetenciaFiltro('todas'); setClassificacoesSel([]); setPlanosSel([]);
+    setFilialFiltro('Todas'); setResumoFiltro('Todos'); setTipoFiltro('Todos'); setSoPlanoAConferir(false); setSoValorEstimado(false);
+  };
+  const chipsFiltro: { chave: string; rotulo: string; valor: string; limpar: () => void }[] = [];
+  if (opcaoVenc !== 'mes') chipsFiltro.push({ chave: 'venc', rotulo: 'Vencimento', valor: ROTULO_PERIODO[opcaoVenc], limpar: () => escolherVencimento('mes') });
+  if (statusFilter !== 'Todos') chipsFiltro.push({ chave: 'pag', rotulo: 'Pagamento', valor: statusFilter, limpar: () => escolherStatus('Todos') });
+  if (situacaoFilter !== 'todas') chipsFiltro.push({ chave: 'sit', rotulo: 'Situação', valor: FILTROS_SITUACAO.find(o => o.valor === situacaoFilter)?.rotulo ?? String(situacaoFilter), limpar: () => setSituacaoFilter('todas') });
+  if (opcaoPag) chipsFiltro.push({ chave: 'pagdata', rotulo: 'Data de pagamento', valor: ROTULO_PERIODO[opcaoPag], limpar: () => escolherPeriodo('') });
+  if (competenciaFiltro !== 'todas') chipsFiltro.push({ chave: 'comp', rotulo: 'Competência', valor: formatCompetencia(competenciaFiltro), limpar: () => setCompetenciaFiltro('todas') });
+  if (classificacoesSel.length) chipsFiltro.push({ chave: 'class', rotulo: 'Classificação', valor: classificacoesSel.join(', '), limpar: () => setClassificacoesSel([]) });
+  if (planosSel.length) chipsFiltro.push({ chave: 'plano', rotulo: 'Plano de contas', valor: planosSel.join(', '), limpar: () => setPlanosSel([]) });
+  if (filialFiltro !== 'Todas') chipsFiltro.push({ chave: 'filial', rotulo: 'Filial', valor: filialFiltro, limpar: () => setFilialFiltro('Todas') });
+  if (podeResumo && resumoFiltro !== 'Todos') chipsFiltro.push({ chave: 'resumo', rotulo: 'Resumo do fechamento', valor: resumoFiltro === 'Sim' ? 'Entra no resumo' : 'Não entra', limpar: () => setResumoFiltro('Todos') });
+  if (tipoFiltro !== 'Todos') chipsFiltro.push({ chave: 'tipo', rotulo: 'Tipo de despesa', valor: FILTROS_TIPO_DESPESA.find(o => o.valor === tipoFiltro)?.rotulo ?? String(tipoFiltro), limpar: () => setTipoFiltro('Todos') });
+  if (soPlanoAConferir) chipsFiltro.push({ chave: 'planoconf', rotulo: 'Plano a conferir', valor: 'sim', limpar: () => setSoPlanoAConferir(false) });
+  if (soValorEstimado) chipsFiltro.push({ chave: 'valorest', rotulo: 'Valor estimado', valor: 'sim', limpar: () => setSoValorEstimado(false) });
+  if (searchTerm.trim()) chipsFiltro.push({ chave: 'busca', rotulo: 'Busca', valor: searchTerm, limpar: () => setSearchTerm('') });
   // Mesmo critério da coluna Status: conciliado só com vínculo ao extrato; o resto do que foi executado é "pago, não conciliado".
   // Repasses entre contas/empresas do grupo (REPASSES ( D )) ficam fora do card Conciliado, como os REPASSES ( C ) ficam
   // fora da lista: continuam na tabela, no rodapé e no Excel.
-  const totalConciliado = despesas.filter((m: any) => situacaoExecucao(m) === 'conciliado' && !ehCancelada(m) && !ehRepasseSaida(m)).reduce((s: number, m: any) => s + valorLancamento(m), 0);
-  const totalPagoNaoConciliado = despesas.filter((m: any) => { const x = situacaoExecucao(m); return (x === 'pago' || x === 'extrato_pendente') && !ehCancelada(m); }).reduce((s: number, m: any) => s + valorLancamento(m), 0);
 
   const abrindoEdicao = useRef<string | null>(null);
   const iniciarEdicao = async (leve: any) => {
@@ -566,39 +594,145 @@ export function ContasPagar() {
   return (
     <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregandoPeriodo} texto="Carregando o mês…" />
-      <div className="flex items-center justify-between flex-wrap gap-3"><div><h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><Receipt className="w-6 h-6 text-primary" /> Contas a Pagar</h1><p className="text-sm text-muted-foreground mt-1">Analise vencimentos e acompanhe o que já foi pago ou enviado para aprovação. Mostrando o mês selecionado no topo ({formatCompetencia(mesAno)}){carregandoPeriodo ? ' · carregando…' : ''}.</p></div><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"><Plus className="w-4 h-4" /> Novo Lançamento</button></div>
+      <div className="flex items-center justify-between flex-wrap gap-3"><div><div className="flex items-center gap-2"><h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><Receipt className="w-6 h-6 text-primary" /> Contas a Pagar</h1><AjudaTela /></div><p className="text-sm text-muted-foreground mt-1">Analise vencimentos e acompanhe o que já foi pago ou enviado para aprovação. Mostrando o mês selecionado no topo ({formatCompetencia(mesAno)}){carregandoPeriodo ? ' · carregando…' : ''}.</p></div><button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"><Plus className="w-4 h-4" /> Novo Lançamento</button></div>
       <EditarLancamentoDialog m={editandoId && emEdicao && String(emEdicao.id) === String(editandoId) ? emEdicao : null} avisoResumo={avisoResumoEdicao} nomesResumo={nomesResumo} form={editForm} setForm={setEditForm} sentido="saida" planos={planosEdicao} bancos={bancos} empresas={empresas} isAdmin={isAdmin} salvando={salvandoEdicao} onSalvar={() => { if (editandoId) salvarEdicao(editandoId); }} onCancelar={cancelarEdicao} alterado={edicaoProtegida.alterado} onAtualizar={atualizarEdicao} />
       {showForm && <NovoLancamentoDialog tipo="despesa" onClose={() => setShowForm(false)} />}
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3" data-cartoes><MiniCard label="Vencido sem pagamento" value={v(totalVencido)} color="text-red-700" /><MiniCard label="Em aberto" value={v(totalAberto)} color="text-amber-700" /><MiniCard label="Conciliado" value={v(totalConciliado)} color="text-green-700" /><MiniCard label="Pago (não conciliado)" value={v(totalPagoNaoConciliado)} color="text-sky-700" /><MiniCard label="Lançamentos exibidos" value={v(qtdExibidos, String)} color="text-foreground" /></div>
+      {/* Pagamento: cartões clicáveis, um por opção do filtro. Cada um mostra total e quantidade respeitando os demais filtros. */}
+      <div role="tablist" aria-label="Pagamento" onKeyDown={navegarAbas} className="flex gap-2 overflow-x-auto pb-1">
+        {cartoesPagamento.map(c => {
+          const ativo = statusFilter === c.opcao;
+          return (
+            <button key={c.opcao} type="button" role="tab" aria-selected={ativo} tabIndex={ativo ? 0 : -1} onClick={() => escolherStatus(c.opcao)} data-cartao-pagamento={c.opcao}
+              className={`min-w-[150px] flex-1 min-h-[40px] text-left rounded-lg border bg-card px-3 py-2 shadow-sm transition-transform duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${ativo ? 'border-foreground' : 'border-border bg-muted/40 hover:bg-muted/70'}`}>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span aria-hidden="true" className={`w-[7px] h-[7px] rounded-full shrink-0 ${COR_PAGAMENTO[c.opcao] ?? 'bg-muted-foreground'}`} />
+                {rotuloCartaoPagamento(c.opcao)}
+              </span>
+              <span className="block mt-0.5 font-mono tabular-nums font-bold text-base text-foreground whitespace-nowrap">{v(c.total)}</span>
+              <span className="block text-xs text-muted-foreground tabular-nums">{c.qtd} {c.qtd === 1 ? 'lançamento' : 'lançamentos'}</span>
+            </button>
+          );
+        })}
+      </div>
 
-      <div className="bg-card rounded-xl border shadow-sm p-4 space-y-3"><div className="flex items-center gap-2"><Filter className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">Filtros</span></div><div className="flex items-end gap-3 flex-wrap"><label className="text-sm space-y-1"><span>Vencimento</span><SelectBusca value={opcaoVenc} onChange={e => escolherVencimento(e.target.value as OpcaoPeriodo)} className="field" aria-label="Período de vencimento">{(Object.keys(ROTULO_PERIODO) as OpcaoPeriodo[]).map(o => <option key={o} value={o} disabled={o === 'tudo' && !tudoLiberado}>{ROTULO_PERIODO[o]}</option>)}</SelectBusca></label>{opcaoVenc === 'personalizado' && <><label className="text-sm space-y-1"><span>Vencimento de</span><input type="date" value={vencDe} onChange={e => { setVencDe(e.target.value); setOpcaoVenc('personalizado'); }} className="field" aria-label="Vencimento de" /></label><label className="text-sm space-y-1"><span>Vencimento até</span><input type="date" value={vencAte} onChange={e => { setVencAte(e.target.value); setOpcaoVenc('personalizado'); }} className="field" aria-label="Vencimento até" /></label></>}<label className="text-sm space-y-1"><span>Pagamento</span><SelectBusca value={statusFilter} onChange={e => escolherStatus(e.target.value)} className="field" aria-label="Pagamento">{FILTROS_STATUS_CONTAS_PAGAR.map(o => <option key={o}>{o}</option>)}</SelectBusca></label><label className="text-sm space-y-1"><span>Situação</span><SelectBusca value={situacaoFilter} onChange={e => setSituacaoFilter(e.target.value)} className="field" aria-label="Situação">{FILTROS_SITUACAO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</SelectBusca></label></div>
+      <div className="bg-card rounded-xl border shadow-sm p-4 space-y-3">
+        {/* Linha principal: busca larga, Vencimento, Situação e Mais filtros. */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" aria-hidden="true" />
+            <input type="text" aria-label="Buscar lançamentos" placeholder="Buscar fornecedor, descrição, valor ou ID…" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="field w-full min-h-10 pl-9" />
+          </div>
+          <Disclosure nome="Vencimento" rotulo={<>Vencimento: {ROTULO_PERIODO[opcaoVenc]}</>}>
+            {() => (
+              <div className="w-72 max-w-[90vw] space-y-3">
+                <label className="text-sm space-y-1 block"><span>Vencimento</span>
+                  <SelectBusca value={opcaoVenc} onChange={e => escolherVencimento(e.target.value as OpcaoPeriodo)} className="field w-full" aria-label="Período de vencimento">
+                    {(Object.keys(ROTULO_PERIODO) as OpcaoPeriodo[]).map(o => <option key={o} value={o} disabled={o === 'tudo' && !tudoLiberado}>{ROTULO_PERIODO[o]}</option>)}
+                  </SelectBusca>
+                </label>
+                {opcaoVenc === 'personalizado' && <div className="flex flex-wrap gap-3">
+                  <label className="text-sm space-y-1"><span>Vencimento de</span><input type="date" value={vencDe} onChange={e => { setVencDe(e.target.value); setOpcaoVenc('personalizado'); }} className="field" aria-label="Vencimento de" /></label>
+                  <label className="text-sm space-y-1"><span>Vencimento até</span><input type="date" value={vencAte} onChange={e => { setVencAte(e.target.value); setOpcaoVenc('personalizado'); }} className="field" aria-label="Vencimento até" /></label>
+                </div>}
+              </div>
+            )}
+          </Disclosure>
+          <Disclosure nome="Situação" rotulo={<>Situação: {FILTROS_SITUACAO.find(o => o.valor === situacaoFilter)?.rotulo ?? situacaoFilter}</>}>
+            {() => (
+              <div className="w-72 max-w-[90vw]">
+                <label className="text-sm space-y-1 block"><span>Situação</span>
+                  <SelectBusca value={situacaoFilter} onChange={e => setSituacaoFilter(e.target.value)} className="field w-full" aria-label="Situação">{FILTROS_SITUACAO.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</SelectBusca>
+                </label>
+              </div>
+            )}
+          </Disclosure>
+          <Disclosure nome="Mais filtros" alinhar="direita" painelClassName="w-[min(92vw,440px)] max-h-[70vh] overflow-y-auto" rotulo={<><Filter className="w-4 h-4" aria-hidden="true" />Mais filtros{avancados > 0 && <span className="rounded-full bg-primary text-primary-foreground text-xs font-semibold px-1.5 tabular-nums">{avancados}</span>}</>}>
+            {fechar => (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Datas</p>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div role="group" aria-label="Filtro por data de pagamento" className="flex flex-wrap items-end gap-3">
+                      <label className="text-sm space-y-1"><span>Data de pagamento</span>
+                        <SelectBusca value={opcaoPag} onChange={e => escolherPeriodo(e.target.value as Exclude<OpcaoPeriodo, 'tudo'> | '')} className="field" aria-label="Período de pagamento">
+                          <option value="">Sem filtro</option>{(Object.keys(ROTULO_PERIODO) as OpcaoPeriodo[]).filter(o => o !== 'tudo').map(o => <option key={o} value={o}>{ROTULO_PERIODO[o]}</option>)}
+                        </SelectBusca>
+                      </label>
+                      {opcaoPag === 'personalizado' && <>
+                        <label className="text-sm space-y-1"><span>Pagamento de</span><input type="date" value={pagDe} onChange={e => { setPagDe(e.target.value); setOpcaoPag('personalizado'); }} className="field" aria-label="Pagamento de" /></label>
+                        <label className="text-sm space-y-1"><span>Pagamento até</span><input type="date" value={pagAte} onChange={e => { setPagAte(e.target.value); setOpcaoPag('personalizado'); }} className="field" aria-label="Pagamento até" /></label>
+                      </>}
+                    </div>
+                    <label className="text-sm space-y-1"><span>Competência</span><SelectBusca value={competenciaFiltro} onChange={e => setCompetenciaFiltro(e.target.value)} className="field" aria-label="Competência"><option value="todas">Todas</option>{despesasSemStatusOpcoesCompetencia.map(c => <option key={c} value={c}>{formatCompetencia(c)}</option>)}</SelectBusca></label>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Classificação</p>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <SelecaoMultipla rotulo="Classificação" grupos={[{ itens: opcoesClassificacao }]} selecionados={classificacoesSel} onChange={setClassificacoesSel} />
+                    <SelecaoMultipla rotulo="Plano de contas" grupos={gruposPlano} selecionados={planosSel} onChange={setPlanosSel} />
+                    <label className="text-sm space-y-1"><span>Tipo de despesa</span><SelectBusca aria-label="Filtrar por tipo de despesa" value={tipoFiltro} onChange={e => setTipoFiltro(e.target.value as FiltroTipoDespesa)} className="field">{FILTROS_TIPO_DESPESA.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</SelectBusca></label>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Onde e conferência</p>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <label className="text-sm space-y-1"><span>Filial</span><SelectBusca aria-label="Filtrar por filial" value={filialFiltro} onChange={e => setFilialFiltro(e.target.value)} className="field"><option>Todas</option>{filiaisFiltro.map(f => <option key={f}>{f}</option>)}</SelectBusca></label>
+                    {podeResumo && <label className="text-sm space-y-1"><span>Resumo do fechamento</span><SelectBusca aria-label="Filtrar por resumo do fechamento" value={resumoFiltro} onChange={e => setResumoFiltro(e.target.value as FiltroResumo)} className="field"><option value="Todos">Todos</option><option value="Sim">Entra no resumo</option><option value="Não">Não entra</option></SelectBusca></label>}
+                  </div>
+                  <div className="flex flex-col">
+                    <label className="text-sm flex items-center gap-2 min-h-10"><input type="checkbox" checked={soPlanoAConferir} onChange={e => setSoPlanoAConferir(e.target.checked)} data-filtro-plano-conferir />Só plano a conferir</label>
+                    <label className="text-sm flex items-center gap-2 min-h-10"><input type="checkbox" checked={soValorEstimado} onChange={e => setSoValorEstimado(e.target.checked)} data-filtro-valor-estimado />Só valor estimado</label>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-3 border-t">
+                  <button type="button" onClick={limparAvancados} disabled={avancados === 0} className="min-h-10 px-3 rounded-lg border text-sm hover:bg-muted disabled:opacity-50">Limpar</button>
+                  <button type="button" onClick={fechar} className="min-h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 active:scale-[0.97] transition-transform duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:active:scale-100">Ver {qtdExibidos} {qtdExibidos === 1 ? 'lançamento' : 'lançamentos'}</button>
+                </div>
+              </div>
+            )}
+          </Disclosure>
+        </div>
+
+        {/* Atalhos: só ligam ou desligam filtros que já existem; clicar de novo desfaz. */}
+        <div role="group" aria-label="Atalhos" className="flex flex-wrap gap-2">
+          {[
+            { rotulo: 'Vencem hoje', ativo: opcaoVenc === 'hoje', alternar: () => escolherVencimento(opcaoVenc === 'hoje' ? 'mes' : 'hoje') },
+            { rotulo: 'Plano a conferir', ativo: soPlanoAConferir, alternar: () => setSoPlanoAConferir(!soPlanoAConferir) },
+            { rotulo: 'Valor estimado', ativo: soValorEstimado, alternar: () => setSoValorEstimado(!soValorEstimado) },
+            { rotulo: 'Enviados ao banco', ativo: situacaoFilter === 'enviado', alternar: () => setSituacaoFilter(situacaoFilter === 'enviado' ? 'todas' : 'enviado') },
+          ].map(a => (
+            <button key={a.rotulo} type="button" aria-pressed={a.ativo} onClick={a.alternar}
+              className={`min-h-10 px-3 rounded-full border border-dashed text-sm transition-transform duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 ${a.ativo ? 'border-solid border-foreground bg-muted' : 'border-border hover:bg-muted/60'}`}>
+              {a.rotulo}
+            </button>
+          ))}
+        </div>
+
         {intervaloVenc.tudo && <p className="text-xs text-amber-800 dark:text-amber-300" data-aviso-vencimento-tudo>Mostrando todos os vencimentos (sem limite de mês)</p>}
         {!tudoLiberado && <p className="text-xs text-muted-foreground" data-dica-tudo>{DICA_TUDO_INDISPONIVEL}</p>}
-        <div className="flex items-end gap-3 flex-wrap" role="group" aria-label="Filtro por data de pagamento">
-          <label className="text-sm space-y-1"><span>Data de pagamento</span>
-            <SelectBusca value={opcaoPag} onChange={e => escolherPeriodo(e.target.value as Exclude<OpcaoPeriodo, 'tudo'> | '')} className="field" aria-label="Período de pagamento">
-              <option value="">Sem filtro</option>{(Object.keys(ROTULO_PERIODO) as OpcaoPeriodo[]).filter(o => o !== 'tudo').map(o => <option key={o} value={o}>{ROTULO_PERIODO[o]}</option>)}
-            </SelectBusca>
-          </label>
-          {opcaoPag === 'personalizado' && <><label className="text-sm space-y-1"><span>Pagamento de</span><input type="date" value={pagDe} onChange={e => { setPagDe(e.target.value); setOpcaoPag('personalizado'); }} className="field" aria-label="Pagamento de" /></label>
-          <label className="text-sm space-y-1"><span>Pagamento até</span><input type="date" value={pagAte} onChange={e => { setPagAte(e.target.value); setOpcaoPag('personalizado'); }} className="field" aria-label="Pagamento até" /></label></>}
-          <label className="text-sm space-y-1"><span>Competência</span><SelectBusca value={competenciaFiltro} onChange={e => setCompetenciaFiltro(e.target.value)} className="field" aria-label="Competência"><option value="todas">Todas</option>{despesasSemStatusOpcoesCompetencia.map(c => <option key={c} value={c}>{formatCompetencia(c)}</option>)}</SelectBusca></label>
-          <label className="text-sm space-y-1"><span>Filial</span><SelectBusca aria-label="Filtrar por filial" value={filialFiltro} onChange={e => setFilialFiltro(e.target.value)} className="field"><option>Todas</option>{filiaisFiltro.map(f => <option key={f}>{f}</option>)}</SelectBusca></label>
-          {podeResumo && <label className="text-sm space-y-1"><span>Resumo do fechamento</span><SelectBusca aria-label="Filtrar por resumo do fechamento" value={resumoFiltro} onChange={e => setResumoFiltro(e.target.value as FiltroResumo)} className="field"><option value="Todos">Todos</option><option value="Sim">Entra no resumo</option><option value="Não">Não entra</option></SelectBusca></label>}
-          <label className="text-sm space-y-1"><span>Tipo de despesa</span><SelectBusca aria-label="Filtrar por tipo de despesa" value={tipoFiltro} onChange={e => setTipoFiltro(e.target.value as FiltroTipoDespesa)} className="field">{FILTROS_TIPO_DESPESA.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</SelectBusca></label>
-          <SelecaoMultipla rotulo="Classificação" grupos={[{ itens: opcoesClassificacao }]} selecionados={classificacoesSel} onChange={setClassificacoesSel} />
-          <SelecaoMultipla rotulo="Plano de contas" grupos={gruposPlano} selecionados={planosSel} onChange={setPlanosSel} />
-          <label className="text-sm flex items-center gap-2 px-1 py-2"><input type="checkbox" checked={soPlanoAConferir} onChange={e => setSoPlanoAConferir(e.target.checked)} data-filtro-plano-conferir />Plano a conferir</label>
-          <label className="text-sm flex items-center gap-2 px-1 py-2"><input type="checkbox" checked={soValorEstimado} onChange={e => setSoValorEstimado(e.target.checked)} data-filtro-valor-estimado />Valor estimado — conferir</label>
-          <button type="button" onClick={limparFiltros} className="text-sm px-3 py-2 rounded-lg border hover:bg-muted">Limpar filtros</button>
-        </div>
-        {semDataPagamento.length > 0 && <p className="text-xs text-amber-800 dark:text-amber-300" data-aviso-sem-pagamento>{avisoSemDataPagamento(semDataPagamento.length)}.</p>}<p className="text-xs text-muted-foreground">Operações originadas do extrato ou com data de pagamento não entram como vencidas. “Pagar” envia ao banco para a Aprovação de pagamentos (não confirma o pagamento); no caixa Dinheiro, entra pago e conciliado na data informada.</p>
-        {/* Busca por último, na largura toda do card. */}
-        <input type="text" placeholder="Buscar descrição, banco, plano ou valor..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="field flex-1 min-w-[240px] w-full" /></div>
+        {semDataPagamento.length > 0 && <p className="text-xs text-amber-800 dark:text-amber-300" data-aviso-sem-pagamento>{avisoSemDataPagamento(semDataPagamento.length)}.</p>}
+
+        {/* Filtros ativos: um chip por filtro fora do padrão; o × desfaz só aquele. */}
+        {chipsFiltro.length > 0 && (
+          <div role="group" aria-label="Filtros ativos" className="flex flex-wrap items-center gap-2">
+            {chipsFiltro.map(c => (
+              <span key={c.chave} className="inline-flex items-center gap-1 max-w-full rounded-full border bg-muted/50 pl-3 pr-1 text-xs">
+                <span className="break-words py-2">{c.rotulo}: <strong className="font-semibold">{c.valor}</strong></span>
+                <button type="button" onClick={c.limpar} aria-label={`Remover filtro ${c.rotulo}`} className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+            <button type="button" onClick={limparFiltros} className="min-h-10 px-3 rounded-lg text-sm underline underline-offset-2 hover:bg-muted">Limpar tudo</button>
+          </div>
+        )}
+      </div>
 
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
         <div className="flex items-center justify-between gap-2 px-3 py-2 border-b">
+          <span className="text-sm"><span data-qtd-lancamentos className="font-semibold tabular-nums">{qtdExibidos}</span> {qtdExibidos === 1 ? 'lançamento' : 'lançamentos'} · <span className="font-mono tabular-nums">{v(totalExibido(despesasNosTotais))}</span></span>
           <span className="text-xs text-muted-foreground">{colunas.personalizado ? 'Colunas escolhidas por você' : 'Colunas ajustadas à largura da tela'}</span>
           <div className="flex items-center gap-2">
             <button type="button" onClick={exportarExcel} disabled={despesas.length === 0 || exportando} aria-label="Exportar Excel" className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted disabled:opacity-50 flex items-center gap-1.5">
@@ -850,11 +984,70 @@ function IdLancamento({ id }: { id: string }) {
 
 /** Card do topo: o valor nunca é cortado — a fonte se ajusta à largura e, se ainda faltar espaço, quebra entre
  *  "R$" e o número (nunca no meio do número). */
-function MiniCard({ label, value, color }: { label: string; value: ReactNode; color: string }) {
-  return <div className="bg-card rounded-lg p-3 border border-border shadow-sm min-w-0 [container-type:inline-size]">
-    <p className="text-xs text-muted-foreground">{label}</p>
-    <p data-valor-cartao className={`font-bold font-mono tabular-nums leading-tight text-[clamp(0.85rem,9cqi,1.125rem)] whitespace-normal [overflow-wrap:normal] [word-break:keep-all] ${color}`}>{value}</p>
-  </div>;
+const COR_PAGAMENTO: Record<string, string> = {
+  'Todos': 'bg-muted-foreground', 'Em aberto': 'bg-amber-500', 'Vencidos': 'bg-red-600', 'A vencer': 'bg-blue-600',
+  'Pagos não conciliados': 'bg-sky-500', 'Conciliado': 'bg-green-600',
+};
+function rotuloCartaoPagamento(opcao: string): string { return opcao.startsWith('Baixada no IXC') ? 'Baixada no IXC' : opcao; }
+
+// Mesmos critérios de Classificação/Plano, Plano a conferir, Valor estimado e Competência usados na lista.
+function passaOutrosFiltros(m: any, f: { classificacoesSel: string[]; planosSel: string[]; soPlanoAConferir: boolean; soValorEstimado: boolean; competenciaFiltro: string }): boolean {
+  return passaClassificacaoEPlano(m, f.classificacoesSel, f.planosSel) && (!f.soPlanoAConferir || !!m?.sisgp?.planoConferir) && (!f.soValorEstimado || !!m?.sisgp?.valorEstimado || !!m?.sisgp?.valorAdefinir) && (f.competenciaFiltro === 'todas' || competenciaDe(m) === f.competenciaFiltro);
+}
+
+// Abas do Pagamento: setas trocam de cartão (e aplicam o filtro, como o clique).
+function navegarAbas(e: React.KeyboardEvent<HTMLDivElement>) {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const abas = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const i = abas.indexOf(document.activeElement as HTMLButtonElement);
+  if (i < 0) return;
+  const proxima = abas[(i + (e.key === 'ArrowRight' ? 1 : -1) + abas.length) % abas.length]!;
+  proxima.focus();
+  proxima.click();
+}
+
+// Botão que abre um painel ancorado nele (fecha com Esc e clique fora). O painel fica no DOM e só se mostra sem hidden.
+function Disclosure({ nome, rotulo, alinhar = 'esquerda', painelClassName = '', children }: {
+  nome: string; rotulo: ReactNode; alinhar?: 'esquerda' | 'direita'; painelClassName?: string; children: (fechar: () => void) => ReactNode;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const gatilho = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { setAberto(false); gatilho.current?.focus(); } };
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', tecla); };
+  }, [aberto]);
+  const fechar = () => setAberto(false);
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" ref={gatilho} aria-expanded={aberto} aria-haspopup="dialog" onClick={() => setAberto(a => !a)}
+        className="inline-flex items-center gap-2 min-h-10 px-3 py-2 rounded-lg border bg-card text-sm hover:bg-muted transition-transform duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        {rotulo}
+        <ChevronDown className="w-4 h-4 opacity-60" aria-hidden="true" />
+      </button>
+      <div role="dialog" aria-label={`Opções: ${nome}`} hidden={!aberto}
+        className={`cf-painel absolute top-full mt-1 z-30 rounded-xl border bg-card shadow-lg p-4 ${alinhar === 'direita' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'} ${painelClassName}`}>
+        {children(fechar)}
+      </div>
+    </div>
+  );
+}
+
+// "?" da tela: explicações longas ficam aqui, fora da leitura principal.
+function AjudaTela() {
+  return (
+    <span className="relative inline-flex group">
+      <button type="button" aria-label="Ajuda desta tela" aria-describedby="ajuda-contas-pagar"
+        className="w-10 h-10 -m-2 rounded-full flex items-center justify-center text-sm font-semibold text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">?</button>
+      <span role="tooltip" id="ajuda-contas-pagar" className="absolute left-0 top-full mt-1 z-30 hidden w-[min(90vw,360px)] rounded-lg border bg-popover p-3 text-xs font-normal text-popover-foreground shadow-md group-hover:block group-focus-within:block">
+        Operações originadas do extrato ou com data de pagamento não entram como vencidas. “Pagar” envia ao banco para a Aprovação de pagamentos (não confirma o pagamento); no caixa Dinheiro, entra pago e conciliado na data informada.
+      </span>
+    </span>
+  );
 }
 
 const COR_STATUS: Record<StatusPrincipal, string> = {

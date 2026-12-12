@@ -167,7 +167,7 @@ describe('situação de pagamento', () => {
     const resumo = resumirMes([cancelada, vencida], '2026-08', 'pagamento', 'pagamento');
     expect(resumo.abertas.reduce((s, a) => s + a.qtd, 0)).toBe(1);
     abrirContasPagar([cancelada, vencida]);
-    const cartao = [...document.querySelectorAll('[data-cartoes] p')].find(p => p.textContent === 'Vencido sem pagamento')!.parentElement!.querySelector('p:last-child')!.textContent;
+    const cartao = document.querySelector('[data-cartao-pagamento="Vencidos"] .font-mono')!.textContent;
     expect(cartao).toMatch(/100,00/);
   });
 

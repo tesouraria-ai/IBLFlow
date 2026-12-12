@@ -35,6 +35,12 @@ const mov = (x: Record<string, unknown> = {}): Movimento => ({
   dataVencimento: '2026-11-05', dataPagamento: '2026-11-05', status: 'pendente', origem: 'manual', empresaNome: 'ALFA', lote: 'L', ...x,
 } as Movimento);
 const cartao = (rotulo: string) => [...document.querySelectorAll('[data-cartoes] p')].find(p => p.textContent === rotulo)!.parentElement!.querySelector('p:last-child')!.textContent;
+const ROTULO_CARTAO: Record<string, string> = { 'Vencido sem pagamento': 'Vencidos', 'Pago (não conciliado)': 'Pagos não conciliados' };
+const cartaoPagar = (rotulo: string) => rotulo === 'Lançamentos exibidos'
+  ? document.querySelector('[data-qtd-lancamentos]')!.textContent
+  : document.querySelector(`[data-cartao-pagamento="${ROTULO_CARTAO[rotulo] ?? rotulo}"] .font-mono`)!.textContent;
+// Pagamento agora são cartões (role=tab): clicar no cartão equivale ao antigo select.
+const clicarPagamento = (valor: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp('^' + valor) }));
 const metrica = (rotulo: string) => [...document.querySelectorAll('p')].find(p => p.textContent === rotulo)!.nextElementSibling!.textContent;
 
 beforeEach(() => {
@@ -53,7 +59,7 @@ describe('Canceladas pagas fora de todos os totais', () => {
       mov({ item: 'Repasse conciliado', valor: 700, classificacao: 'REPASSES ( D )', planoContas: 'Repasse', status: 'conciliado', conciliadoCom: 'ext-3' }),
     ];
     render(<ContasPagar />);
-    expect(cartao('Conciliado')).toBe(formatCurrency(40));
+    expect(cartaoPagar('Conciliado')).toBe(formatCurrency(40));
     expect(screen.getByLabelText('Selecionar Repasse conciliado')).toBeTruthy();
     expect(document.querySelector('tfoot [data-total]')!.textContent).toBe(formatCurrency(740));
   });
@@ -66,9 +72,9 @@ describe('Canceladas pagas fora de todos os totais', () => {
       mov({ item: 'Conciliada cancelada', valor: 900, status: 'conciliado', conciliadoCom: 'ext-2', situacaoPagamento: 'cancelada' }),
     ];
     render(<ContasPagar />);
-    expect(cartao('Pago (não conciliado)')).toBe(formatCurrency(100));
-    expect(cartao('Conciliado')).toBe(formatCurrency(40));
-    expect(cartao('Lançamentos exibidos')).toBe('2');
+    expect(cartaoPagar('Pago (não conciliado)')).toBe(formatCurrency(100));
+    expect(cartaoPagar('Conciliado')).toBe(formatCurrency(40));
+    expect(cartaoPagar('Lançamentos exibidos')).toBe('2');
     const rodape = document.querySelector('tfoot')!;
     expect(rodape.querySelector('[data-total]')!.textContent).toBe(formatCurrency(140));
     expect(rodape.textContent).toContain('Total dos 2 lançamentos filtrados (sem canceladas)');
@@ -78,8 +84,8 @@ describe('Canceladas pagas fora de todos os totais', () => {
     cleanup();
     sb.movimentos = [...sb.movimentos, mov({ item: 'Aberta cancelada', valor: 30, dataPagamento: '', situacaoPagamento: 'cancelada' })];
     render(<ContasPagar />);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Situação' }), { target: { value: 'cancelada' } });
-    expect(cartao('Lançamentos exibidos')).toBe('1');
+    fireEvent.change(screen.getByLabelText('Situação'), { target: { value: 'cancelada' } });
+    expect(cartaoPagar('Lançamentos exibidos')).toBe('1');
     expect(document.querySelector('tfoot [data-total]')!.textContent).toBe(formatCurrency(30));
     expect(document.querySelector('tfoot')!.textContent).toContain('Total dos 1 lançamentos filtrados');
   });

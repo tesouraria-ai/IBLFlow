@@ -30,11 +30,17 @@ const mov = (x: Record<string, unknown> = {}): Movimento => ({
   banco: 'BB 1234-5', centroCusto: '', competencia: '2026-12', filial: 'Filial - X', valor: 100,
   dataLancamento: '2026-11-01', dataVencimento: '2026-12-02', dataPagamento: '', status: 'pendente', origem: 'manual', empresaNome: 'ALFA', lote: 'MANUAL-1', ...x,
 } as Movimento);
-const cartao = (rotulo: string) => [...document.querySelectorAll('[data-cartoes] p')].find(p => p.textContent === rotulo)!.parentElement!.querySelector('p:last-child')!.textContent;
+const ROTULO_CARTAO: Record<string, string> = { 'Vencido sem pagamento': 'Vencidos', 'Pago (não conciliado)': 'Pagos não conciliados' };
+const cartao = (rotulo: string) => rotulo === 'Lançamentos exibidos'
+  ? document.querySelector('[data-qtd-lancamentos]')!.textContent
+  : document.querySelector(`[data-cartao-pagamento="${ROTULO_CARTAO[rotulo] ?? rotulo}"] .font-mono`)!.textContent;
+// Pagamento agora são cartões (role=tab): clicar no cartão equivale ao antigo select.
+const clicarPagamento = (valor: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp('^' + valor) }));
+const tabSelecionada = () => document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-cartao-pagamento');
+const opcoesPagamento = () => [...document.querySelectorAll('[role="tab"]')].map(t => t.getAttribute('data-cartao-pagamento'));
 const presente = (texto: string) => !!screen.queryByText(texto);
 const vencimento = () => screen.getByLabelText('Período de vencimento') as HTMLSelectElement;
 const pagamento = () => screen.getByLabelText('Período de pagamento') as HTMLSelectElement;
-const status = () => screen.getByLabelText('Pagamento') as HTMLSelectElement;
 const opcao = (sel: HTMLSelectElement, valor: string) => sel.querySelector(`option[value="${valor}"]`) as HTMLOptionElement | null;
 
 beforeEach(() => {
@@ -98,7 +104,7 @@ describe('opções do Vencimento', () => {
     sb.movimentos = [mov({ item: 'Vencido de outubro', valor: 300, dataVencimento: '2026-10-05' }), mov({ item: 'De dezembro', valor: 50, dataVencimento: '2026-12-20' })];
     render(<ContasPagar />);
     expect(presente('Vencido de outubro')).toBe(false);
-    fireEvent.change(status(), { target: { value: 'Em aberto' } });
+    clicarPagamento('Em aberto');
     fireEvent.change(vencimento(), { target: { value: 'tudo' } });
     expect(presente('Vencido de outubro')).toBe(true);
     expect(presente('De dezembro')).toBe(true);
@@ -112,7 +118,7 @@ describe('opções do Vencimento', () => {
       mov({ item: 'Futuro', valor: 999, dataVencimento: '2026-12-20' }),
     ];
     render(<ContasPagar />);
-    fireEvent.change(status(), { target: { value: 'Em aberto' } });
+    clicarPagamento('Em aberto');
     fireEvent.change(vencimento(), { target: { value: 'tudo' } });
     expect(cartao('Vencido sem pagamento')).toMatch(/340,00/);
     expect(cartao('Lançamentos exibidos')).toBe('3');
@@ -127,32 +133,32 @@ describe('Vencimento = Tudo depende do status', () => {
   });
   it('com Vencidos ou Em aberto, "Tudo" fica habilitado e a dica some', () => {
     render(<ContasPagar />);
-    fireEvent.change(status(), { target: { value: 'Vencidos' } });
+    clicarPagamento('Vencidos');
     expect(opcao(vencimento(), 'tudo')!.disabled).toBe(false);
-    fireEvent.change(status(), { target: { value: 'Em aberto' } });
+    clicarPagamento('Em aberto');
     expect(opcao(vencimento(), 'tudo')!.disabled).toBe(false);
     expect(presente('Escolha Vencido ou Em aberto para ver todos os meses')).toBe(false);
   });
   it('trocar o status de Tudo para outro valor volta o Vencimento para Mês atual', () => {
     render(<ContasPagar />);
-    fireEvent.change(status(), { target: { value: 'Em aberto' } });
+    clicarPagamento('Em aberto');
     fireEvent.change(vencimento(), { target: { value: 'tudo' } });
     expect(presente('Mostrando todos os vencimentos (sem limite de mês)')).toBe(true);
-    fireEvent.change(status(), { target: { value: 'A vencer' } });
+    clicarPagamento('A vencer');
     expect(vencimento().value).toBe('mes');
     expect(presente('Mostrando todos os vencimentos (sem limite de mês)')).toBe(false);
   });
   it('a consulta do Tudo leva o status ao servidor (só os não pagos)', () => {
     render(<ContasPagar />);
-    fireEvent.change(status(), { target: { value: 'Vencidos' } });
+    clicarPagamento('Vencidos');
     fireEvent.change(vencimento(), { target: { value: 'tudo' } });
     expect(sb.chaves.at(-1)).toEqual({ campo: 'dataVencimento', tudo: true, naoPagos: true });
   });
   it('sem Vencido/Em aberto, a consulta não é de Tudo', () => {
     render(<ContasPagar />);
-    fireEvent.change(status(), { target: { value: 'Em aberto' } });
+    clicarPagamento('Em aberto');
     fireEvent.change(vencimento(), { target: { value: 'tudo' } });
-    fireEvent.change(status(), { target: { value: 'Todos' } });
+    clicarPagamento('Todos');
     expect(sb.chaves.at(-1)).toMatchObject({ campo: 'dataVencimento', tudo: false });
   });
 });
@@ -192,12 +198,12 @@ describe('mês do topo e limpar filtros', () => {
   it('Limpar filtros volta para Mês atual e Sem filtro', () => {
     sb.movimentos = [mov()];
     render(<ContasPagar />);
-    fireEvent.change(status(), { target: { value: 'Em aberto' } });
+    clicarPagamento('Em aberto');
     fireEvent.change(vencimento(), { target: { value: 'tudo' } });
     fireEvent.change(pagamento(), { target: { value: 'ontem' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar tudo' }));
     expect(vencimento().value).toBe('mes');
     expect(pagamento().value).toBe('');
-    expect(status().value).toBe('Todos');
+    expect(tabSelecionada()).toBe('Todos');
   });
 });

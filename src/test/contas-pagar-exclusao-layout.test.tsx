@@ -135,14 +135,12 @@ describe('layout sem rolagem horizontal', () => {
     expect(JSON.parse(localStorage.getItem('cf-colunas:contas-pagar')!).visiveis).toContain('filial');
   });
 
-  it('cartões de resumo quebram em linhas (grade automática, valores sem corte)', () => {
+  it('cartões de Pagamento: linha que rola na horizontal em tela estreita, valores sem corte', () => {
     abrirTela([MANUAL]);
-    const cartoes = document.querySelector('[data-cartoes]')!;
-    expect(cartoes.className).toContain('auto-fit');
-    const valor = cartoes.querySelector('[data-valor-cartao]')!.className;
-    expect(valor).toContain('whitespace-normal');          // pode quebrar entre "R$" e o número…
-    expect(valor).toContain('[word-break:keep-all]');      // …nunca no meio do número
+    const cartoes = document.querySelector('[role="tablist"]')!;
+    expect(cartoes.className).toContain('overflow-x-auto');
+    const valor = cartoes.querySelector('.font-mono')!.className;
+    expect(valor).toContain('whitespace-nowrap');          // o valor inteiro fica numa linha
     expect(valor).not.toContain('truncate');
-    expect(valor).toMatch(/clamp\(/);                      // fonte se ajusta à largura do card
   });
 });

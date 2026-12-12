@@ -122,7 +122,13 @@ describe('regra: cancelada não é despesa em aberto', () => {
 });
 
 describe('Contas a Pagar: cancelada fora dos totais de aberto', () => {
-  const cartao = (rotulo: string) => [...document.querySelectorAll('[data-cartoes] p')].find(p => p.textContent === rotulo)!.parentElement!.querySelector('[data-valor-cartao]')!.textContent;
+  const ROTULO_CARTAO: Record<string, string> = { 'Vencido sem pagamento': 'Vencidos', 'Pago (não conciliado)': 'Pagos não conciliados' };
+  const cartao = (rotulo: string) => rotulo === 'Lançamentos exibidos'
+    ? document.querySelector('[data-qtd-lancamentos]')!.textContent
+    : document.querySelector(`[data-cartao-pagamento="${ROTULO_CARTAO[rotulo] ?? rotulo}"] .font-mono`)!.textContent;
+  const clicarPagamento = (valor: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp('^' + valor) }));
+  const tabSelecionada = () => document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-cartao-pagamento');
+  const opcoesPagamento = () => [...document.querySelectorAll('[role="tab"]')].map(t => t.getAttribute('data-cartao-pagamento'));
   const linhas = () => [...screen.getByRole('table', { name: 'Contas a pagar' }).querySelectorAll('tbody tr')].map(tr => tr.querySelector('[data-descricao]')?.textContent).filter(Boolean);
 
   it('cards Vencido sem pagamento, Em aberto e Lançamentos exibidos ignoram canceladas; elas continuam na lista como "Cancelado"', () => {
@@ -140,16 +146,15 @@ describe('Contas a Pagar: cancelada fora dos totais de aberto', () => {
   it('filtros Pagamento: Em aberto e Vencidos sem canceladas; Situação Cancelada mostra só elas', () => {
     sb.movimentos = Object.values(cenario());
     render(<ContasPagar />);
-    const filtro = screen.getByLabelText('Pagamento') as HTMLSelectElement;
-    expect([...filtro.options].map(o => o.value)).not.toContain('Cancelada');
-    fireEvent.change(filtro, { target: { value: 'Em aberto' } });
+    expect(opcoesPagamento()).not.toContain('Cancelada');
+    clicarPagamento('Em aberto');
     expect(linhas().sort()).toEqual(['Próxima', 'Vence hoje', 'Vencida']);
     expect(cartao('Em aberto')).toMatch(reais('180,00'));
-    fireEvent.change(filtro, { target: { value: 'Vencidos' } });
+    clicarPagamento('Vencidos');
     expect(linhas()).toEqual(['Vencida']);
-    fireEvent.change(filtro, { target: { value: 'A vencer' } });
+    clicarPagamento('A vencer');
     expect(linhas().sort()).toEqual(['Próxima', 'Vence hoje']);
-    fireEvent.change(filtro, { target: { value: 'Todos' } });
+    clicarPagamento('Todos');
     fireEvent.change(screen.getByLabelText('Situação'), { target: { value: 'cancelada' } });
     expect(linhas().sort()).toEqual(['Cancelada hoje', 'Cancelada próxima', 'Cancelada vencida']);
     expect(cartao('Lançamentos exibidos')).toBe('3');

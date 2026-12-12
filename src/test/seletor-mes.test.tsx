@@ -42,7 +42,14 @@ import { guardarFiltrosContasPagar } from '@/lib/filtro-contas-pagar';
 const mov = (id: string, venc: string, valor: number): Movimento => ({ id, classificacao: 'OUTRAS DESPESAS OPERACIONAIS', planoContas: 'Energia', item: `Despesa ${id}`, formaPagamento: 'Boleto',
   banco: 'BB 1', centroCusto: '', competencia: venc.slice(0, 7), filial: '', valor, dataLancamento: venc, dataVencimento: venc, dataPagamento: '', status: 'pendente', origem: 'manual', empresaNome: 'RA' } as Movimento);
 const itens = () => [...document.querySelectorAll('[data-tabela="contas-pagar"] tbody tr')].map(r => (r.querySelector('td[data-celula="descricao"]')?.textContent ?? '').replace(/ID \w+$/, '')).filter(Boolean);
-const cartao = (rotulo: string) => [...document.querySelectorAll('[data-cartoes] p')].find(p => p.textContent === rotulo)!.parentElement!.querySelector('p:last-child')!.textContent;
+const ROTULO_CARTAO: Record<string, string> = { 'Vencido sem pagamento': 'Vencidos', 'Pago (não conciliado)': 'Pagos não conciliados' };
+const cartao = (rotulo: string) => rotulo === 'Lançamentos exibidos'
+  ? document.querySelector('[data-qtd-lancamentos]')!.textContent
+  : document.querySelector(`[data-cartao-pagamento="${ROTULO_CARTAO[rotulo] ?? rotulo}"] .font-mono`)!.textContent;
+// Pagamento agora são cartões (role=tab): clicar no cartão equivale ao antigo select.
+const clicarPagamento = (valor: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp('^' + valor) }));
+const tabSelecionada = () => document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-cartao-pagamento');
+const opcoesPagamento = () => [...document.querySelectorAll('[role="tab"]')].map(t => t.getAttribute('data-cartao-pagamento'));
 
 beforeEach(() => {
   cleanup(); guardarFiltrosContasPagar(null);
