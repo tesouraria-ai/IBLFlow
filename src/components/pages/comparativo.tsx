@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { IndicadorCarregamento } from '@/components/indicador-carregamento';
 import { mesAtual } from '@/lib/mes-atual';
@@ -92,10 +93,7 @@ export function Comparativo() {
     <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregando} texto="Carregando os meses…" />
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><Columns3 className="w-6 h-6 text-primary" /> Comparativo</h1>
-          <p className="text-sm text-muted-foreground mt-1">{tipo === 'despesas' ? 'Despesas por classificação' : 'Receitas por plano de contas'} nas competências {nomeMes(comp.meses[0])}, {nomeMes(comp.meses[1])} e {nomeMes(comp.meses[2])}. A competência é a coluna Competencia da planilha (vazia → mês do pagamento): uma despesa paga em fevereiro pode ser de janeiro.{carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando meses…</span>}</p>
-        </div>
+        <CabecalhoTela grupo="Analisar" titulo="Comparativo" contexto={<><span className="text-sm text-muted-foreground mt-1">{tipo === 'despesas' ? 'Despesas por classificação' : 'Receitas por plano de contas'} nas competências {nomeMes(comp.meses[0])}, {nomeMes(comp.meses[1])} e {nomeMes(comp.meses[2])}. A competência é a coluna Competencia da planilha (vazia → mês do pagamento): uma despesa paga em fevereiro pode ser de janeiro.{carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando meses…</span>}</span></>} />
         <button onClick={exportar} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium"><Download className="w-4 h-4" /> Exportar CSV</button>
       </div>
 

@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { useStore } from '@/lib/store';
 import { BookOpen } from 'lucide-react';
 import { useState } from 'react';
@@ -11,12 +12,7 @@ export function PlanoContasPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2">
-          <BookOpen className="w-6 h-6 text-primary" /> Plano de Contas
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">Catálogo de classificações e planos de contas</p>
-      </div>
+      <CabecalhoTela grupo="Cadastros" titulo="Plano de Contas" contexto={<><span className="text-sm text-muted-foreground mt-1">Catálogo de classificações e planos de contas</span></>} />
       <div className="flex gap-2">
         <button onClick={() => setTab('despesas')} className={`px-4 py-2 rounded-lg text-sm font-medium transition ${tab === 'despesas' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>Despesas ({(planoDespesas ?? []).length})</button>
         <button onClick={() => setTab('receitas')} className={`px-4 py-2 rounded-lg text-sm font-medium transition ${tab === 'receitas' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>Receitas ({(planoReceitas ?? []).length})</button>

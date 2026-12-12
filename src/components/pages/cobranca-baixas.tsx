@@ -1,5 +1,6 @@
 // Cobrança de baixas: o que está pendente de baixa, de lançamento, de correção ou de cancelamento, por analista, empresa e
 // sistema. Só lê os sistemas; a lista vem do servidor já filtrada pelo escopo de quem pede.
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { useEffect, useMemo, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
@@ -116,14 +117,9 @@ export function CobrancaBaixas() {
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight">Cobrança de baixas</h1>
-        <p className="text-sm text-muted-foreground">
-          {pendencias.length} pendente{pendencias.length === 1 ? '' : 's'} · {formatCurrency(valorTotal)}
+      <CabecalhoTela grupo="Operar" titulo="Cobrança de baixas" contexto={<><span className="text-sm text-muted-foreground">{pendencias.length} pendente{pendencias.length === 1 ? '' : 's'} · {formatCurrency(valorTotal)}
           {dados.atualizadoEm && <> · atualizado em {dataBr(dados.atualizadoEm)} às {horaBr(dados.atualizadoEm)}</>}
-          {!dados.atualizadoEm && <> · ainda não calculado</>}
-        </p>
-      </div>
+          {!dados.atualizadoEm && <> · ainda não calculado</>}</span></>} />
       <div className="flex gap-2">
         <button className={botao} onClick={carregar} disabled={carregando}>Atualizar tela</button>
         <button className={botao} onClick={exportar} disabled={!filtradas.length}>Exportar Excel</button>

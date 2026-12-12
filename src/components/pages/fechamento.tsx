@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, Download, FileSpreadsheet, Loader2, RefreshCw } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -131,12 +132,7 @@ function TelaFechamento({ onNavigate }: { onNavigate?: (pagina: string) => void 
     <div className="space-y-5">
       <IndicadorCarregamento ativo={carregando} texto="Carregando o fechamento…" />
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><FileSpreadsheet className="w-6 h-6 text-primary" /> Fechamento</h1>
-          <p className="text-sm text-muted-foreground mt-1" data-periodo-fechamento>
-            Sempre por competência · {tituloPeriodo(periodo)} · pagos/recebidos até {br(periodo.corte)}
-          </p>
-        </div>
+        <CabecalhoTela grupo="Analisar" titulo="Fechamento" contexto={<><span className="text-sm text-muted-foreground mt-1" data-periodo-fechamento>Sempre por competência · {tituloPeriodo(periodo)} · pagos/recebidos até {br(periodo.corte)}</span></>} />
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm space-y-1"><span className="block">Competência</span><SeletorCompetencia value={mes} onChange={v => { setMes(v); setPersonalizado({ de: `${v}-01`, ate: `${v}-16` }); }} rotulo="Competência do fechamento" /></label>
           <div className="flex rounded-lg border overflow-hidden text-sm" role="radiogroup" aria-label="Período do fechamento">

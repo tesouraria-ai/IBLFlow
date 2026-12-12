@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { Loader2, Plus, Save, Target, Trash2 } from 'lucide-react';
@@ -80,10 +81,7 @@ export function Orcamento() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><Target className="w-6 h-6 text-primary" /> Orçamento</h1>
-        <p className="text-sm text-muted-foreground mt-1" data-subtitulo-orcamento>{empresaFiltro && aba !== 'montar' ? `Executado: ${empresaFiltro} · Orçado: grupo inteiro (todas as empresas)` : 'Consolidado de todas as empresas'} · Competência {formatCompetencia(mesAno)}{carregando || orc.carregando ? ' · carregando…' : ''}</p>
-      </div>
+      <CabecalhoTela grupo="Analisar" titulo="Orçamento" contexto={<><span className="text-sm text-muted-foreground mt-1" data-subtitulo-orcamento>{empresaFiltro && aba !== 'montar' ? `Executado: ${empresaFiltro} · Orçado: grupo inteiro (todas as empresas)` : 'Consolidado de todas as empresas'} · Competência {formatCompetencia(mesAno)}{carregando || orc.carregando ? ' · carregando…' : ''}</span></>} />
       <div className="bg-card rounded-xl border shadow-sm p-4 flex items-end gap-3 flex-wrap">
         <label className="text-sm flex items-center gap-2 pb-2"><input type="checkbox" checked={mostrarVazios} onChange={e => setMostrarVazios(e.target.checked)} /> Mostrar planos sem valor</label>
         <label className="text-sm flex items-center gap-2 pb-2">Situação

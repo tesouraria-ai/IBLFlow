@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { IndicadorCarregamento } from '@/components/indicador-carregamento';
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatoCarga } from '@/components/valor-carga';
@@ -86,13 +87,8 @@ export function ApuracaoSaldos() {
     <div className="space-y-6">
       <IndicadorCarregamento ativo={!!carregando} texto="Carregando…" />
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><Scale className="w-6 h-6 text-primary" /> Apuração de Saldos</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Entradas e saídas por empresa na competência {exibirCompetencia(mes)} e saldo final das contas
-            {carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando…</span>}
-          </p>
-        </div>
+        <CabecalhoTela grupo="Analisar" titulo="Apuração de Saldos" contexto={<><span className="text-sm text-muted-foreground mt-1">Entradas e saídas por empresa na competência {exibirCompetencia(mes)} e saldo final das contas
+            {carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando…</span>}</span></>} />
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => setMes(mesAnterior(mes))} className="p-1.5 rounded-lg border hover:bg-muted" aria-label="Mês anterior"><ChevronLeft className="w-4 h-4" /></button>

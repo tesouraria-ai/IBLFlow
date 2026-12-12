@@ -81,7 +81,7 @@ describe('quadro "Conferência com a Apuração de Saldos"', () => {
     expect(quadro.querySelector('[data-conf-apuracao]')!.textContent).toMatch(/41\.556,76/);
     expect(quadro.querySelector('[data-conf-diferenca]')!.textContent).toMatch(/2\.853,94.*0,61% das receitas do mês/);
     const sit = quadro.querySelector('[data-situacao]') as HTMLElement;
-    expect([sit.dataset.situacao, sit.textContent, sit.className.includes('emerald')]).toEqual(['confere', 'Confere', true]);
+    expect([sit.dataset.situacao, sit.textContent, sit.querySelector('[aria-hidden="true"]')!.className.includes('bg-positivo')]).toEqual(['confere', 'Confere', true]);
     expect(quadro.querySelector('[data-empresa-apuracao="NET PARA"]')!.textContent).toMatch(/-?R\$\s?-?2\.500,50/);
     expect(quadro.querySelector('[data-aviso-quinzena]')).toBeNull();
     fireEvent.click(within(quadro).getByRole('button', { name: 'Abrir Apuração de Saldos' }));
@@ -90,7 +90,7 @@ describe('quadro "Conferência com a Apuração de Saldos"', () => {
   });
 
   it('amarelo "Próximo" e vermelho "Divergente" conforme a tolerância; 1ª quinzena mostra o aviso', () => {
-    expect((abrir({ tolerancia: 1000 }).quadro.querySelector('[data-situacao]') as HTMLElement).className).toContain('amber');
+    expect((abrir({ tolerancia: 1000 }).quadro.querySelector('[data-situacao]') as HTMLElement).querySelector('[aria-hidden="true"]')!.className).toContain('bg-alerta');
     expect((abrir({ tolerancia: 900 }).quadro.querySelector('[data-situacao]') as HTMLElement).dataset.situacao).toBe('divergente');
     expect(abrir({ quinzena: true }).quadro.querySelector('[data-aviso-quinzena]')!.textContent).toMatch(/comparação válida no mês completo/);
   });

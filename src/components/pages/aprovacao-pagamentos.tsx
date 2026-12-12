@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Download, Loader2, RefreshCw, Search, X } from 'lucide-react';
@@ -94,11 +95,8 @@ export function AprovacaoPagamentos() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><BadgeCheck className="w-6 h-6 text-primary" /> Aprovação de pagamentos</h1>
-          <p className="text-sm text-muted-foreground mt-1">Lançamentos marcados "Enviado ao banco" em Contas a Pagar.{podeAprovar ? '' : ' Somente o administrador ou o aprovador aprova ou recusa.'}
-            {dados.carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando…</span>}</p>
-        </div>
+        <CabecalhoTela grupo="Operar" titulo="Aprovação de pagamentos" contexto={<><span className="text-sm text-muted-foreground mt-1">Lançamentos marcados "Enviado ao banco" em Contas a Pagar.{podeAprovar ? '' : ' Somente o administrador ou o aprovador aprova ou recusa.'}
+            {dados.carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando…</span>}</span></>} />
         <div className="flex gap-2">
           <button type="button" onClick={() => setVersao(v => v + 1)} className="text-sm px-3 py-1.5 rounded-lg border flex items-center gap-1.5 hover:bg-muted"><RefreshCw className="w-4 h-4" /> Atualizar</button>
           <button type="button" onClick={() => baixar(`${nomeArquivo}.csv`, csvAprovacoes(filtradas), 'text/csv;charset=utf-8;')} className="text-sm px-3 py-1.5 rounded-lg border flex items-center gap-1.5 hover:bg-muted"><Download className="w-4 h-4" /> CSV</button>

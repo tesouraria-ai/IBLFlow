@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { StatusPonto } from '@/components/ui/status-ponto';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -98,10 +99,7 @@ export function ContasBancarias() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><Landmark className="w-6 h-6 text-primary" /> Contas Bancárias</h1>
-          <p className="text-sm text-muted-foreground mt-1">Cadastro de contas de banco e caixas por empresa.</p>
-        </div>
+        <CabecalhoTela grupo="Cadastros" titulo="Contas Bancárias" contexto={<><span className="text-sm text-muted-foreground mt-1">Cadastro de contas de banco e caixas por empresa.</span></>} />
         {isAdmin
           ? <button onClick={abrirNova} className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"><Plus className="w-4 h-4" /> Nova conta</button>
           : <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="w-3.5 h-3.5" /> Somente administradores podem alterar contas</span>}

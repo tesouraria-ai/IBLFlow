@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { useEffect, useMemo, useState } from 'react';
 import { HandCoins, Download, Loader2, RefreshCw, ArrowUp, ArrowDown, Search } from 'lucide-react';
@@ -53,13 +54,8 @@ export function Retiradas() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><HandCoins className="w-6 h-6 text-primary" /> Retiradas</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Retiradas dos sócios por centro (grupo da empresa) · {todosOsMeses ? 'todos os meses' : `competência ${formatCompetencia(mesAno)}`}
-            {dados.carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando…</span>}
-          </p>
-        </div>
+        <CabecalhoTela grupo="Operar" titulo="Retiradas" contexto={<><span className="text-sm text-muted-foreground mt-1">Retiradas dos sócios por centro (grupo da empresa) · {todosOsMeses ? 'todos os meses' : `competência ${formatCompetencia(mesAno)}`}
+            {dados.carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando…</span>}</span></>} />
         <button type="button" onClick={() => { limparCacheRetiradas(); setVersao(v => v + 1); }} className="text-sm px-3 py-1.5 rounded-lg border flex items-center gap-1.5 hover:bg-muted"><RefreshCw className="w-4 h-4" /> Atualizar</button>
       </div>
 

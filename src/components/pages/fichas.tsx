@@ -1,4 +1,5 @@
 'use client';
+import { CabecalhoTela } from '@/components/ui/cabecalho-tela';
 import { SelectBusca } from '@/components/select-busca';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BookUser, FileSpreadsheet, Loader2, Lock, Pencil, Plus, Printer, RefreshCw, Trash2, X } from 'lucide-react';
@@ -137,13 +138,8 @@ export function Fichas() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight flex items-center gap-2"><BookUser className="w-6 h-6 text-primary" /> Fichas</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Fichas dos sócios · saldo do mês {formatCompetencia(mes)} · saldo inicial por mês (sem valor gravado, o saldo do mês anterior; 09/2026 parte de 31/08/2026)
-            {dados.carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando…</span>}
-          </p>
-        </div>
+        <CabecalhoTela grupo="Analisar" titulo="Fichas" contexto={<><span className="text-sm text-muted-foreground mt-1">Fichas dos sócios · saldo do mês {formatCompetencia(mes)} · saldo inicial por mês (sem valor gravado, o saldo do mês anterior; 09/2026 parte de 31/08/2026)
+            {dados.carregando && <span className="inline-flex items-center gap-1 ml-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> carregando…</span>}</span></>} />
         <div className="flex items-end gap-2">
           <label className="text-sm space-y-1"><span className="block">Competência</span>
             <SeletorCompetencia value={mes} onChange={setMes} rotulo="Competência das fichas" />
