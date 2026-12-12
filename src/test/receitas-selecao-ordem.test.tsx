@@ -68,7 +68,7 @@ describe('Receitas: seleção múltipla', () => {
     expect(barra.querySelector('[data-resumo-selecao]')!.textContent).toMatch(/^R\$\s1\.300,00$/);
     expect(within(barra).queryByRole('button', { name: /Selecionar todos do filtro/ })).toBeNull();
     // filtro novo: só o que continua no filtro fica selecionado
-    fireEvent.change(screen.getByPlaceholderText('Buscar descrição...'), { target: { value: 'Receita lote 12' } });
+    fireEvent.change(screen.getByPlaceholderText('Buscar descrição…'), { target: { value: 'Receita lote 12' } });
     expect(within(screen.getByRole('toolbar', { name: 'Ações nos selecionados' })).getByText(/^11 selecionados/)).toBeTruthy(); // 12, 120–129
   });
 

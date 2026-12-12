@@ -54,6 +54,7 @@ import { useCanAprovar } from '@/hooks/use-can-aprovar';
 import { DescricaoResumoEmLote } from '@/components/descricao-resumo-lote';
 import { FiltroPeriodoMes } from '@/components/filtro-periodo-mes';
 import { BarraSelecao } from '@/components/ui/barra-selecao';
+import { Disclosure } from '@/components/ui/disclosure';
 import { ehMesInteiro, noPeriodo, periodoDoMes, textoPeriodo, type PeriodoMes } from '@/lib/periodo-mes';
 import { diaDaReceita } from '@/lib/tipos-receita';
 import { rotuloEstornoSisgp } from '@/lib/receitas-sisgp-sync';
@@ -164,6 +165,7 @@ export function Receitas() {
     if (statusFilter === 'Previstas' && (recebido || cancelada)) return false;
     return true;
   }), [receitasSemStatus, statusFilter]);
+  const filtrosAtivosReceitas = (planoFiltro !== 'Todos' ? 1 : 0) + (filialFiltro !== 'Todas' ? 1 : 0) + (contaFiltro !== 'Todas' ? 1 : 0) + (podeResumo && resumoFiltro !== 'Todos' ? 1 : 0);
   // Cartões de status: quantidade e valor de cada um, respeitando os demais filtros.
   // Recebidas, Previstas e Todas seguem os totais do período (fora dos totais não entra); Canceladas e Rejeitadas somam tudo.
   const cartoesStatus = useMemo(() => {
@@ -431,7 +433,41 @@ export function Receitas() {
           );
         })}
       </div>
-      <div className="bg-card rounded-xl border shadow-sm p-4 space-y-3"><div className="flex items-center gap-2"><Filter className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">Filtros de receitas</span></div><div className="flex items-end gap-3 flex-wrap"><FiltroPeriodoMes mes={mesAno} periodo={periodo} onChange={setPeriodo} /><label className="text-sm space-y-1"><span>Plano de contas</span><SelectBusca value={planoFiltro} onChange={e => setPlanoFiltro(e.target.value)} className="field"><option>Todos</option>{planos.map(p => <option key={p}>{p}</option>)}</SelectBusca></label><label className="text-sm space-y-1"><span>Filial</span><SelectBusca aria-label="Filtrar por filial" value={filialFiltro} onChange={e => setFilialFiltro(e.target.value)} className="field"><option>Todas</option>{filiaisFiltro.map(f => <option key={f}>{f}</option>)}</SelectBusca></label><label className="text-sm space-y-1"><span>Conta bancária</span><SelectBusca aria-label="Filtrar por conta bancária" value={contaFiltro} onChange={e => setContaFiltro(e.target.value)} className="field"><option value="Todas">Todas</option>{contasFiltro.map(b => <option key={b.id} value={String(b.id)}>{b.empresaNome} — {b.nome}</option>)}</SelectBusca></label>{podeResumo && <label className="text-sm space-y-1"><span>Resumo do fechamento</span><SelectBusca aria-label="Filtrar por resumo do fechamento" value={resumoFiltro} onChange={e => setResumoFiltro(e.target.value as FiltroResumo)} className="field"><option value="Todos">Todos</option><option value="Sim">Entra no resumo</option><option value="Não">Não entra</option></SelectBusca></label>}<input type="text" placeholder="Buscar descrição..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="field flex-1 min-w-[220px]" /></div></div>
+      <div className="flex flex-wrap items-center gap-3" data-filtros-receitas>
+        <input type="search" aria-label="Buscar descrição" placeholder="Buscar descrição…" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="field min-h-10 flex-1 min-w-[240px] basis-[360px]" />
+        <FiltroPeriodoMes mes={mesAno} periodo={periodo} onChange={setPeriodo} />
+        <Disclosure nome="Mais filtros" rotulo={<><Filter className="w-4 h-4" aria-hidden="true" />Mais filtros{filtrosAtivosReceitas > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground tabular-nums" data-ativos-receitas>{filtrosAtivosReceitas}</span>}</>} painelClassName="w-[min(92vw,460px)] max-h-[70vh] overflow-y-auto">
+          {fechar => (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Classificação</p>
+                <label className="block text-sm space-y-1"><span>Plano de contas</span>
+                  <SelectBusca value={planoFiltro} onChange={e => setPlanoFiltro(e.target.value)} className="field w-full"><option>Todos</option>{planos.map(p => <option key={p}>{p}</option>)}</SelectBusca>
+                </label>
+              </div>
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Conta e filial</p>
+                <label className="block text-sm space-y-1"><span>Filial</span>
+                  <SelectBusca aria-label="Filtrar por filial" value={filialFiltro} onChange={e => setFilialFiltro(e.target.value)} className="field w-full"><option>Todas</option>{filiaisFiltro.map(f => <option key={f}>{f}</option>)}</SelectBusca>
+                </label>
+                <label className="block text-sm space-y-1"><span>Conta bancária</span>
+                  <SelectBusca aria-label="Filtrar por conta bancária" value={contaFiltro} onChange={e => setContaFiltro(e.target.value)} className="field w-full"><option value="Todas">Todas</option>{contasFiltro.map(b => <option key={b.id} value={String(b.id)}>{b.empresaNome} — {b.nome}</option>)}</SelectBusca>
+                </label>
+              </div>
+              {podeResumo && <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fechamento</p>
+                <label className="block text-sm space-y-1"><span>Resumo do fechamento</span>
+                  <SelectBusca aria-label="Filtrar por resumo do fechamento" value={resumoFiltro} onChange={e => setResumoFiltro(e.target.value as FiltroResumo)} className="field w-full"><option value="Todos">Todos</option><option value="Sim">Entra no resumo</option><option value="Não">Não entra</option></SelectBusca>
+                </label>
+              </div>}
+              <div className="flex items-center justify-between gap-3 border-t pt-3">
+                <button type="button" onClick={() => { setPlanoFiltro('Todos'); setFilialFiltro('Todas'); setContaFiltro('Todas'); setResumoFiltro('Todos'); }} disabled={filtrosAtivosReceitas === 0} className="text-sm text-muted-foreground underline underline-offset-2 disabled:opacity-40 disabled:no-underline">Limpar estes filtros</button>
+                <button type="button" onClick={fechar} className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">Ver {formatNumber(receitasOrdenadas.length)} {plural(receitasOrdenadas.length, 'receita', 'receitas')}</button>
+              </div>
+            </div>
+          )}
+        </Disclosure>
+      </div>
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
         <div className="flex items-center justify-end gap-2 px-3 py-2 border-b"><span className="mr-auto text-sm text-muted-foreground" data-qtd-receitas>{formatNumber(receitasOrdenadas.length)} {plural(receitasOrdenadas.length, 'receita', 'receitas')}</span><button type="button" onClick={exportarExcel} disabled={receitasOrdenadas.length === 0 || exportando} aria-label="Exportar Excel" className="text-sm px-3 py-1.5 rounded-lg border hover:bg-muted disabled:opacity-50 flex items-center gap-1.5"><Download className="w-4 h-4" /> {exportando ? 'Exportando…' : 'Exportar Excel'}</button><SeletorColunas colunas={colunasDef} ctl={colunas} /></div>
         {marcados.length > 0 && (
