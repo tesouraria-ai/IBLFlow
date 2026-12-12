@@ -3,30 +3,37 @@
 // inválida ou que falhou ao carregar → ordem padrão.
 import { supabase } from '@/integrations/supabase/client';
 
-export const GRUPOS_MENU = ['Operação', 'Relatórios', 'Cadastros', 'Sistema'] as const;
+export const GRUPOS_MENU = ['Acompanhar', 'Operar', 'Analisar', 'Cadastros', 'Sistema'] as const;
+/** Nomes de grupo gravados antes do novo agrupamento (linha `principal` da configuração no banco). Traduzidos para os
+ *  grupos atuais; sem isso, os itens desses grupos voltariam ao grupo padrão. */
+const GRUPOS_ANTIGOS: Record<string, string> = { 'Operação': 'Operar', 'Relatórios': 'Analisar' };
+const grupoValido = (g: unknown): string | null => {
+  const n = typeof g === 'string' ? (GRUPOS_ANTIGOS[g] ?? g) : null;
+  return n && (GRUPOS_MENU as readonly string[]).includes(n) ? n : null;
+};
 export type ItemMenu = { id: string; rotulo: string; grupo: string };
 
 /** Ordem padrão (a mesma sequência de antes, agora em grupos). */
 export const MENU_PADRAO: readonly ItemMenu[] = [
-  { id: 'visao-geral', rotulo: 'Visão Geral', grupo: 'Operação' },
-  { id: 'contas-pagar', rotulo: 'Contas a Pagar', grupo: 'Operação' },
-  { id: 'aprovacao-pagamentos', rotulo: 'Aprovação de pagamentos', grupo: 'Operação' },
-  { id: 'receitas', rotulo: 'Receitas', grupo: 'Operação' },
-  { id: 'importar', rotulo: 'Importar Extratos', grupo: 'Operação' },
-  { id: 'importar-contas-pagar', rotulo: 'Importar Contas a Pagar', grupo: 'Operação' },
-  { id: 'conciliacao', rotulo: 'Conciliação', grupo: 'Operação' },
-  { id: 'cobranca-baixas', rotulo: 'Cobrança de baixas', grupo: 'Operação' },
-  { id: 'calendario', rotulo: 'Calendário', grupo: 'Operação' },
-  { id: 'atividades', rotulo: 'Atividades', grupo: 'Operação' },
-  { id: 'apuracao-saldos', rotulo: 'Apuração de Saldos', grupo: 'Operação' },
+  { id: 'visao-geral', rotulo: 'Visão Geral', grupo: 'Acompanhar' },
+  { id: 'calendario', rotulo: 'Calendário', grupo: 'Acompanhar' },
+  { id: 'atividades', rotulo: 'Atividades', grupo: 'Acompanhar' },
+  { id: 'contas-pagar', rotulo: 'Contas a Pagar', grupo: 'Operar' },
+  { id: 'receitas', rotulo: 'Receitas', grupo: 'Operar' },
+  { id: 'conciliacao', rotulo: 'Conciliação', grupo: 'Operar' },
+  { id: 'importar', rotulo: 'Importar Extratos', grupo: 'Operar' },
+  { id: 'importar-contas-pagar', rotulo: 'Importar Contas a Pagar', grupo: 'Operar' },
+  { id: 'aprovacao-pagamentos', rotulo: 'Aprovação de pagamentos', grupo: 'Operar' },
+  { id: 'cobranca-baixas', rotulo: 'Cobrança de baixas', grupo: 'Operar' },
+  { id: 'retiradas', rotulo: 'Retiradas', grupo: 'Operar' },
+  { id: 'orcamento', rotulo: 'Orçamento', grupo: 'Analisar' },
+  { id: 'fichas', rotulo: 'Fichas', grupo: 'Analisar' },
+  { id: 'comparativo', rotulo: 'Comparativo', grupo: 'Analisar' },
+  { id: 'apuracao-saldos', rotulo: 'Apuração de Saldos', grupo: 'Analisar' },
+  { id: 'fechamento', rotulo: 'Fechamento', grupo: 'Analisar' },
+  { id: 'relatorios', rotulo: 'Relatórios', grupo: 'Analisar' },
   { id: 'contas-bancarias', rotulo: 'Contas Bancárias', grupo: 'Cadastros' },
-  { id: 'fichas', rotulo: 'Fichas', grupo: 'Cadastros' },
   { id: 'plano-contas', rotulo: 'Plano de Contas', grupo: 'Cadastros' },
-  { id: 'relatorios', rotulo: 'Relatórios', grupo: 'Relatórios' },
-  { id: 'comparativo', rotulo: 'Comparativo', grupo: 'Relatórios' },
-  { id: 'retiradas', rotulo: 'Retiradas', grupo: 'Relatórios' },
-  { id: 'orcamento', rotulo: 'Orçamento', grupo: 'Relatórios' },
-  { id: 'fechamento', rotulo: 'Fechamento', grupo: 'Relatórios' },
   { id: 'configuracoes', rotulo: 'Configurações', grupo: 'Sistema' },
 ];
 
@@ -43,7 +50,7 @@ export function aplicarConfigMenu(config: unknown): ItemMenu[] {
     const base = porId.get(String(c?.id ?? ''));
     if (!base || vistos.has(base.id)) continue;
     vistos.add(base.id);
-    lista.push({ ...base, grupo: (GRUPOS_MENU as readonly string[]).includes(c?.grupo) ? c.grupo : base.grupo });
+    lista.push({ ...base, grupo: grupoValido(c?.grupo) ?? base.grupo });
   }
   for (const i of MENU_PADRAO) if (!vistos.has(i.id)) lista.push({ ...i });
   return lista;
@@ -70,10 +77,10 @@ export function moverItem(itens: ItemMenu[], id: string, delta: -1 | 1): ItemMen
 
 /** Move o item para outro grupo (entra no fim do grupo). */
 export function mudarGrupo(itens: ItemMenu[], id: string, grupo: string): ItemMenu[] {
-  if (!(GRUPOS_MENU as readonly string[]).includes(grupo)) return itens;
+  if (!grupoValido(grupo)) return itens;
   const item = itens.find(i => i.id === id);
   if (!item || item.grupo === grupo) return itens;
-  return [...itens.filter(i => i.id !== id), { ...item, grupo }];
+  return [...itens.filter(i => i.id !== id), { ...item, grupo: grupoValido(grupo)! }];
 }
 
 export const paraConfig = (itens: ItemMenu[]): ConfigMenu => itens.map(i => ({ id: i.id, grupo: i.grupo }));

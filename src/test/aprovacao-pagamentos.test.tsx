@@ -194,7 +194,7 @@ describe('exportação e menu', () => {
     expect(String(abas[0].linhas.at(-1)!['Vencimento'])).toBe('Total geral');
   });
 
-  it('menu: "Aprovação de pagamentos" no grupo Operação', () => {
-    expect(menuEmGrupos([...MENU_PADRAO])[0].itens.map(i => i.id)).toContain('aprovacao-pagamentos');
+  it('menu: "Aprovação de pagamentos" no grupo Operar', () => {
+    expect(menuEmGrupos([...MENU_PADRAO]).find(g => g.grupo === 'Operar')!.itens.map(i => i.id)).toContain('aprovacao-pagamentos');
   });
 });

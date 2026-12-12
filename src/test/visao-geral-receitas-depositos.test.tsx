@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 
 // Resumo sintético do mês (mesmo formato do resumo do servidor); sem dados reais.
 const sb = vi.hoisted(() => ({ resumos: {} as Record<string, any>, depositos: [] as any[] }));
@@ -20,11 +20,13 @@ const DEP = mov('d1', { classificacao: 'RECEITAS', planoContas: 'Depósitos', va
 const DIN = mov('d2', { classificacao: 'RECEITAS', planoContas: 'Dinheiro', valor: 200 });
 const DESP = mov('d3', { classificacao: 'DESPESAS ADMINISTRATIVAS', planoContas: 'Aluguel', valor: 120 });
 const valorDoCard = (titulo: string) => document.querySelector(`[data-card-total="${titulo}"] p`)!.textContent!;
-const barrasDoGrafico = (titulo: string) => {
-  let el: Element | null = [...document.querySelectorAll('h3')].find(h => h.textContent === titulo)!;
-  while (el && !el.querySelector('[data-barras]')) el = el.parentElement;
-  expect(el!.querySelectorAll('[data-barras]')).toHaveLength(1);
-  return (el!.querySelector('[data-barras]')!.getAttribute('data-barras') ?? '').split('|').filter(Boolean);
+/** Categorias exibidas para o tipo (Receitas ou Despesas): seleciona o tipo no painel e lê a lista com os nomes. */
+const barrasDoGrafico = (tipo: 'Receitas' | 'Despesas') => {
+  const botao = [...document.querySelectorAll('[aria-label="Tipo de categoria"] button')].find(b => b.textContent === tipo) as HTMLButtonElement;
+  if (botao.getAttribute('aria-pressed') !== 'true') fireEvent.click(botao);
+  const lista = document.querySelector('[data-barras]')!;
+  expect(lista.getAttribute('data-tipo-categorias')).toBe(tipo.toLowerCase());
+  return (lista.getAttribute('data-barras') ?? '').split('|').filter(Boolean);
 };
 
 describe('plano Depósitos', () => {
@@ -65,8 +67,8 @@ describe('Visão Geral · receitas sem Depósitos', () => {
     expect(valorDoCard('Receitas')).not.toMatch(/500,00/);
     expect(valorDoCard('Despesas')).toMatch(/120,00/);
     expect(valorDoCard('Resultado')).toMatch(/80,00/);
-    await waitFor(() => expect(barrasDoGrafico('Receitas por plano de contas')).toEqual(['Dinheiro']));
-    await waitFor(() => expect(barrasDoGrafico('Despesas por classificação')).toEqual(['DESPESAS ADMINISTRATIVAS']));
+    await waitFor(() => expect(barrasDoGrafico('Receitas')).toEqual(['Dinheiro']));
+    await waitFor(() => expect(barrasDoGrafico('Despesas')).toEqual(['DESPESAS ADMINISTRATIVAS']));
     // Resumo por dia: o dia 05 e o Total do mês só com Dinheiro, igual ao card Receitas
     const rodape = [...document.querySelectorAll('tfoot tr')].find(t => t.textContent?.includes('Total do mês'))!;
     const celulas = [...rodape.querySelectorAll('td')].map(td => td.textContent);
@@ -90,7 +92,7 @@ describe('Visão Geral · receitas sem "Outras Receitas"', () => {
     await waitFor(() => expect(valorDoCard('Receitas')).toMatch(/200,00/));
     expect(valorDoCard('Receitas')).not.toMatch(/255,00/);
     expect(valorDoCard('Resultado')).toMatch(/80,00/);
-    await waitFor(() => expect(barrasDoGrafico('Receitas por plano de contas')).toEqual(['Dinheiro']));
+    await waitFor(() => expect(barrasDoGrafico('Receitas')).toEqual(['Dinheiro']));
     const rodape = [...document.querySelectorAll('tfoot tr')].find(t => t.textContent?.includes('Total do mês'))!;
     expect([...rodape.querySelectorAll('td')][1].textContent).toBe(valorDoCard('Receitas'));
     expect(ehReceitaForaPaga(OUT)).toBe(true);

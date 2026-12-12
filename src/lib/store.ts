@@ -55,6 +55,7 @@ interface AppState {
   periodos: Record<string, Periodo>; // cache por "critério:mês" (no máximo 3, além dos que uma tela aberta usa)
   escritasProprias: number; // conta as gravações desta aba (a tela relê na hora); o tempo real não entra
   resumos: Record<string, EntradaResumo>; // resumo do mês (totais por dia/conta), mesmo limite de 3 em cache
+  ultimaCargaEm: number | null; // hora (ms) em que o último resumo de mês chegou: mostrada como "Atualizado às"
   carregarResumo: (criterio: CriterioPeriodo, referencia: DataReferencia, mes: string) => Promise<void>;
   cargas: Record<string, EntradaCargas>;
   carregarCargas: (mes: string) => Promise<void>;
@@ -425,6 +426,7 @@ export const useStore = create<AppState>((set, get) => ({
   periodos: {},
   escritasProprias: 0,
   resumos: {},
+  ultimaCargaEm: null,
   cargas: {},
   agregados: null,
   agregadosErro: null,
@@ -459,7 +461,7 @@ export const useStore = create<AppState>((set, get) => ({
         const resumo = await comTentativas(() => buscarResumoMes(criterio, referencia, mes));
         const resumos = { ...get().resumos, [chave]: { status: 'ok' as const, resumo } };
         descartarExcesso(resumos, chave, 'resumo:');
-        set({ resumos });
+        set({ resumos, ultimaCargaEm: Date.now() });
       } catch (e: any) {
         console.error('Falha ao resumir o mês', chave, e);
         set({ resumos: { ...get().resumos, [chave]: { status: 'erro', erro: mensagemDeCarga(`o resumo de ${mes.split('-').reverse().join('/')}`, e), motivo: classificarErro(e).motivo } } });

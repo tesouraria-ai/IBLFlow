@@ -181,9 +181,9 @@ describe('Apuração de Saldos · fechamento e planilha', () => {
     const tE = alfa.totalEntradas + beta.totalEntradas; const tS = alfa.totalSaidas + beta.totalSaidas;
     expect(linhas.slice(-2)).toEqual([['TOTAL DO GRUPO · ENTRADA', tE, '', 'TOTAL DO GRUPO · SAIDA', tS], ['TOTAL DO GRUPO · RESULTADO DO MÊS', tE - tS]]);
   });
-  it('empresas do app sem repetir e item no menu (Operação)', () => {
+  it('empresas do app sem repetir e item no menu (Analisar)', () => {
     expect(empresasDoApp([{ nome: 'BETA' }, { nome: 'ALFA' }, { nome: 'BETA' }])).toEqual(['ALFA', 'BETA']);
-    expect(MENU_PADRAO.find(i => i.id === 'apuracao-saldos')).toMatchObject({ rotulo: 'Apuração de Saldos', grupo: 'Operação' });
+    expect(MENU_PADRAO.find(i => i.id === 'apuracao-saldos')).toMatchObject({ rotulo: 'Apuração de Saldos', grupo: 'Analisar' });
   });
 });
 

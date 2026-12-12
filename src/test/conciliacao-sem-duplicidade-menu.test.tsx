@@ -129,36 +129,38 @@ describe('Parte 2 · menu lateral', () => {
   it('configuração vazia ou com falha → ordem padrão; configurada → ordem e grupos salvos (vale para todos)', async () => {
     expect(aplicarConfigMenu(null)).toEqual([...MENU_PADRAO]);
     expect(aplicarConfigMenu([])).toEqual([...MENU_PADRAO]);
+    // Configuração gravada com os nomes antigos ('Operação'): vira 'Operar' (sem perder o item nem a ordem); grupo inválido → padrão.
     const cfg = [{ id: 'retiradas', grupo: 'Operação' }, { id: 'contas-pagar', grupo: 'Operação' }, { id: 'xxx', grupo: 'Operação' }, { id: 'fichas', grupo: 'Invalido' }];
     const itens = aplicarConfigMenu(cfg);
-    expect(itens.slice(0, 3).map(i => [i.id, i.grupo])).toEqual([['retiradas', 'Operação'], ['contas-pagar', 'Operação'], ['fichas', 'Cadastros']]);
+    expect(itens.slice(0, 3).map(i => [i.id, i.grupo])).toEqual([['retiradas', 'Operar'], ['contas-pagar', 'Operar'], ['fichas', 'Analisar']]);
     expect(itens).toHaveLength(MENU_PADRAO.length);                    // desconhecido ignorado; faltantes entram
     sb.menu = { ordem: cfg.map(c => c.id), grupos: Object.fromEntries(cfg.map(c => [c.id, c.grupo])) }; // formato da tabela
     render(<Sidebar page="visao-geral" setPage={() => {}} open setOpen={() => {}} />);
-    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Operação' })).getAllByRole('button')[0].textContent).toBe('Retiradas'));
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Operar' })).getAllByRole('button')[0].textContent).toBe('Retiradas'));
     cleanup();
     sb.erroMenu = { code: '42P01', message: 'relation "configuracao_menu" does not exist' };
     render(<Sidebar page="visao-geral" setPage={() => {}} open setOpen={() => {}} />);
-    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Operação' })).getAllByRole('button')[0].textContent).toBe('Visão Geral'));
-    expect(within(screen.getByRole('group', { name: 'Relatórios' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Relatórios', 'Comparativo', 'Retiradas', 'Orçamento']);
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Acompanhar' })).getAllByRole('button')[0].textContent).toBe('Visão Geral'));
+    expect(within(screen.getByRole('group', { name: 'Analisar' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Orçamento', 'Fichas', 'Comparativo', 'Apuração de Saldos', 'Relatórios']); // Fechamento: só quem aprova (regra da barra)
   });
 
   it('formato da tabela: linha vazia → padrão; só grupos → ordem padrão com os grupos; ida e volta', async () => {
     const { daTabela, paraTabela } = await import('@/lib/menu');
     expect(daTabela({ ordem: [], grupos: {} })).toEqual([]);
-    expect(aplicarConfigMenu(daTabela({ ordem: [], grupos: { fichas: 'Relatórios' } })).find(i => i.id === 'fichas')!.grupo).toBe('Relatórios');
-    const itens = mudarGrupo([...MENU_PADRAO], 'fichas', 'Relatórios');
+    expect(aplicarConfigMenu(daTabela({ ordem: [], grupos: { fichas: 'Analisar' } })).find(i => i.id === 'fichas')!.grupo).toBe('Analisar');
+    expect(aplicarConfigMenu(daTabela({ ordem: [], grupos: { fichas: 'Relatórios' } })).find(i => i.id === 'fichas')!.grupo).toBe('Analisar'); // nome antigo
+    const itens = mudarGrupo([...MENU_PADRAO], 'fichas', 'Cadastros');
     expect(aplicarConfigMenu(daTabela(paraTabela(itens)))).toEqual(itens);
   });
 
   it('subir/descer dentro do grupo e mover entre grupos', () => {
     let itens = [...MENU_PADRAO];
-    itens = moverItem(itens, 'receitas', -1);
-    expect(menuEmGrupos(itens)[0].itens.slice(0, 4).map(i => i.id)).toEqual(['visao-geral', 'contas-pagar', 'receitas', 'aprovacao-pagamentos']);
+    itens = moverItem(itens, 'receitas', -1);                          // Operar: receitas sobe acima de Contas a Pagar
+    expect(menuEmGrupos(itens).find(g => g.grupo === 'Operar')!.itens.slice(0, 3).map(i => i.id)).toEqual(['receitas', 'contas-pagar', 'conciliacao']);
     itens = moverItem(itens, 'visao-geral', -1);                       // já é o primeiro: não muda
     expect(menuEmGrupos(itens)[0].itens[0].id).toBe('visao-geral');
-    itens = mudarGrupo(itens, 'fichas', 'Relatórios');
-    expect(menuEmGrupos(itens).find(g => g.grupo === 'Relatórios')!.itens.map(i => i.id)).toEqual(['relatorios', 'comparativo', 'retiradas', 'orcamento', 'fechamento', 'fichas']);
+    itens = mudarGrupo(itens, 'fichas', 'Cadastros');                  // entra no fim do grupo de destino
+    expect(menuEmGrupos(itens).find(g => g.grupo === 'Cadastros')!.itens.map(i => i.id)).toEqual(['contas-bancarias', 'plano-contas', 'fichas']);
   });
 
   it('só admin vê a seção e grava; usuário comum não grava', async () => {
@@ -170,12 +172,12 @@ describe('Parte 2 · menu lateral', () => {
     render(<MenuLateralAdmin isAdmin />);
     await screen.findByRole('button', { name: 'Subir Receitas' });
     fireEvent.click(screen.getByRole('button', { name: 'Subir Receitas' }));
-    fireEvent.change(screen.getByLabelText('Grupo de Fichas'), { target: { value: 'Relatórios' } });
+    fireEvent.change(screen.getByLabelText('Grupo de Fichas'), { target: { value: 'Cadastros' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar menu' }));
     await waitFor(() => expect(sb.gravados).toHaveLength(1));
     const { linha } = sb.gravados[0];
     expect(linha.id).toBe('principal');
-    expect(linha.ordem.slice(0, 4)).toEqual(['visao-geral', 'contas-pagar', 'receitas', 'aprovacao-pagamentos']);
-    expect(linha.grupos.fichas).toBe('Relatórios');
+    expect(linha.ordem.slice(0, 5)).toEqual(['visao-geral', 'calendario', 'atividades', 'receitas', 'contas-pagar']);
+    expect(linha.grupos.fichas).toBe('Cadastros');
   });
 });

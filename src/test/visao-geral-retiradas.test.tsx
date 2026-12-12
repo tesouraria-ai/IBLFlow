@@ -49,7 +49,7 @@ describe('Visão Geral · Resultado: cor e dica', () => {
   it('receitas 100, despesas 60, retiradas 30 → Resultado 10,00 em verde, com a dica da fórmula', async () => {
     tela(30);
     await waitFor(() => expect(valorDoCard('Resultado')).toMatch(/10,00/));
-    expect(card().querySelector('p')!.className).toContain('text-green-700');
+    expect(card().querySelector('p')!.className).toContain('text-positivo');
     expect(card().getAttribute('title')).toBe('Receitas − Despesas − Retiradas');
   });
 
@@ -57,7 +57,7 @@ describe('Visão Geral · Resultado: cor e dica', () => {
     tela(50);
     await waitFor(() => expect(valorDoCard('Resultado')).toMatch(/10,00/));
     expect(valorDoCard('Resultado')).toMatch(/-|−/);
-    expect(card().querySelector('p')!.className).toContain('text-red-700');
+    expect(card().querySelector('p')!.className).toContain('text-negativo');
   });
 });
 
@@ -75,7 +75,7 @@ describe('Visão Geral · cards Receitas / Despesas / Retiradas / Resultado', ()
   it('despesa 100 e retirada 50: Despesas = 100, Retiradas = 50, Resultado = receitas − despesa − retirada = 850 (4 cards, na ordem)', async () => {
     render(<VisaoGeral onNavigate={() => {}} />);
     await waitFor(() => expect(valorDoCard('Despesas')).toMatch(/100,00/));
-    expect([...document.querySelectorAll('[data-cards-totais] [data-card-total]')].map(c => c.getAttribute('data-card-total'))).toEqual(['Receitas', 'Despesas', 'Retiradas', 'Resultado']);
+    expect([...document.querySelectorAll('[data-cards-totais] [data-card-total]')].map(c => c.getAttribute('data-card-total'))).toEqual(['Resultado', 'Receitas', 'Despesas', 'Retiradas']); // herói (Resultado) e os três totais ao lado
     expect(valorDoCard('Receitas')).toMatch(/1\.000,00/);
     expect(valorDoCard('Retiradas')).toMatch(/50,00/);
     expect(valorDoCard('Resultado')).toMatch(/850,00/);

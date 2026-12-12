@@ -101,7 +101,7 @@ export function AppShell({ paginaInicial = 'visao-geral', filtroInicial }: { pag
       <Sidebar page={page} setPage={setPage} open={sidebarOpen} setOpen={setSidebarOpen} />
       <AvisoAtividades />
       <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
-        <TelaDosRecentes.Provider value="topo"><TopBar toggleSidebar={() => setSidebarOpen(!sidebarOpen)} avisoCompetencia={page === 'contas-pagar'} onAbrirAtividades={() => setPage('atividades')} /></TelaDosRecentes.Provider>
+        <TelaDosRecentes.Provider value="topo"><TopBar toggleSidebar={() => setSidebarOpen(!sidebarOpen)} avisoCompetencia={page === 'contas-pagar'} onAbrirAtividades={() => setPage('atividades')} paginaVisaoGeral={page === 'visao-geral'} /></TelaDosRecentes.Provider>
         <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 md:p-6">
           <div className="w-full min-w-0 max-w-[1700px] mx-auto">
             <AvisoErroCarga />

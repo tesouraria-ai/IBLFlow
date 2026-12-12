@@ -65,36 +65,33 @@ export function Sidebar({ page, setPage, open, setOpen }: SidebarProps) {
       {open && (
         <div className="fixed inset-0 bg-black/40 z-40 md:hidden" onClick={() => setOpen(false)} />
       )}
+      {/* Fundo grafite nos dois temas (token --grafite); o verde da marca só no logo e no item ativo. */}
       <aside
         className={cn(
-          'cf-sidebar fixed md:sticky top-0 left-0 z-50 h-screen bg-[hsl(130,50%,18%)] text-white flex flex-col transition-all duration-300',
+          'cf-sidebar fixed md:sticky top-0 left-0 z-50 h-screen text-white flex flex-col transition-all duration-300',
           open ? 'w-64' : 'w-0 md:w-16',
           !open && 'overflow-hidden md:overflow-visible'
         )}
       >
-        {/* Logo */}
+        {/* Logo: ícone verde com check + nome do app */}
         <div className={cn('flex items-center border-b border-white/10 py-4', open ? 'justify-between px-4' : 'flex-col gap-2 px-2')}>
-          {open ? (
-            // Nome do app em texto branco (o fundo da sidebar é verde-escuro nos dois temas).
-            <div className="flex items-center min-w-0" data-logo>
-              <span className="font-display text-xl font-bold tracking-tight text-white truncate">IBLFlow</span>
-            </div>
-          ) : (
-            <img src="/brand/icone-48.png" alt="IBLFlow" className="hidden md:block h-8 w-8" data-logo-icone />
-          )}
-          <button onClick={() => setOpen(!open)} className="p-1 hover:bg-white/10 rounded hidden md:block">
+          <div className={cn('flex items-center min-w-0 gap-2.5', !open && 'hidden md:flex')} data-logo>
+            <LogoIcone />
+            {open && <span className="font-display text-lg font-bold tracking-tight text-white truncate">IBLFlow</span>}
+          </div>
+          <button onClick={() => setOpen(!open)} className="p-1 hover:bg-white/10 rounded hidden md:block" aria-label={open ? 'Recolher menu' : 'Expandir menu'}>
             <ChevronLeft className={cn('w-4 h-4 transition-transform', !open && 'rotate-180')} />
           </button>
-          <button onClick={() => setOpen(false)} className="p-1 hover:bg-white/10 rounded md:hidden">
+          <button onClick={() => setOpen(false)} className="p-1 hover:bg-white/10 rounded md:hidden" aria-label="Fechar menu">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Menu */}
+        {/* Menu: três grupos de uso (Acompanhar, Operar, Analisar) e os de cadastro e sistema. */}
         <nav className="flex-1 py-2 overflow-y-auto">
           {menuEmGrupos(itens).map(({ grupo, itens: doGrupo }, gi) => (
-            <div key={grupo} role="group" aria-label={grupo} className={gi ? 'mt-1 pt-1 border-t border-white/10' : ''}>
-              {open && <p className="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider text-white/40">{grupo}</p>}
+            <div key={grupo} role="group" aria-label={grupo} className={gi ? 'mt-3' : ''}>
+              {open && <p className="px-4 pt-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">{grupo}</p>}
               {doGrupo.map(item => {
             const Icon = ICONES[item.id] ?? Settings;
             const label = item.rotulo;
@@ -104,12 +101,15 @@ export function Sidebar({ page, setPage, open, setOpen }: SidebarProps) {
                 key={item.id}
                 onClick={() => { setPage(item.id); if (window.innerWidth < 768) setOpen(false); }}
                 className={cn(
-                  'w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors',
-                  active ? 'bg-white/15 text-white font-medium' : 'text-white/70 hover:bg-white/10 hover:text-white'
+                  'relative w-full flex items-center gap-3 px-4 py-2 text-sm transition-colors',
+                  active ? 'bg-white/10 text-white font-semibold' : 'text-white/70 hover:bg-white/10 hover:text-white'
                 )}
+                aria-current={active ? 'page' : undefined}
                 title={!open ? label : undefined}
               >
-                <Icon className="w-5 h-5 flex-shrink-0" />
+                {/* Indicador verde do item ativo (única marca de cor do menu, além do logo). */}
+                <span aria-hidden className={cn('absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-marca transition-opacity duration-200', active ? 'opacity-100' : 'opacity-0')} />
+                <Icon className="w-[18px] h-[18px] flex-shrink-0" />
                 {open && <span>{label}</span>}
               </button>
             );
@@ -120,11 +120,22 @@ export function Sidebar({ page, setPage, open, setOpen }: SidebarProps) {
 
         {/* Footer */}
         {open && (
-          <div className="px-4 py-3 border-t border-white/10 text-xs text-white/40">
+          <div className="px-4 py-3 border-t border-white/10 text-xs text-white/60">
             IBLFlow v1.0
           </div>
         )}
       </aside>
     </>
+  );
+}
+
+/** Ícone da marca: quadrado verde com check (só SVG, sem imagem externa). */
+function LogoIcone() {
+  return (
+    <span className="grid place-items-center h-8 w-8 flex-shrink-0 rounded-lg bg-marca" aria-hidden>
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] text-white" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 12.5l4.2 4.2L19 7" />
+      </svg>
+    </span>
   );
 }

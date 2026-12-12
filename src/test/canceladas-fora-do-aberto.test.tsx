@@ -172,7 +172,7 @@ describe('Visão Geral: cancelada fora dos alertas', () => {
     render(<VisaoGeral onNavigate={() => {}} />);
     // A cancelada vencida (500) está na mesma conta e no mesmo vencimento da vencida: um segundo desconto zeraria o card.
     await waitFor(() => expect(card('Vencidos')).toMatch(/^R\$\s100,00 \| 1 lançamentos$/));
-    expect(card('Vencendo Hoje')).toMatch(/^R\$\s30,00 \| 1 lançamentos$/);
+    expect(card('Vencem hoje')).toMatch(/^R\$\s30,00 \| 1 lançamentos$/);
     expect(card('Próximos 7 dias')).toMatch(/^R\$\s50,00 \| 1 previstos$/);
     // O resumo do store é o da função, sem ajuste; nenhuma consulta extra de canceladas.
     expect(sb.chamadasResumo).toBe(1);

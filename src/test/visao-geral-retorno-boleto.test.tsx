@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 
 // Resumo sintético (mesmo formato do servidor) e depósitos do mês; sem dados reais.
 const sb = vi.hoisted(() => ({ resumos: {} as Record<string, any>, depositos: [] as any[], base: [] as any[] }));
@@ -25,10 +25,11 @@ const DEP = mov('d2', { planoContas: 'Depósitos', item: 'DEP DINHEIRO', valor: 
 const DESP = mov('x1', { classificacao: 'DESPESAS ADMINISTRATIVAS', planoContas: 'Aluguel', valor: 100 });
 
 const valorDoCard = (titulo: string) => document.querySelector(`[data-card-total="${titulo}"] p`)!.textContent!;
-const barras = (titulo: string) => {
-  let el: Element | null = [...document.querySelectorAll('h3')].find(h => h.textContent === titulo)!;
-  while (el && !el.querySelector('[data-barras]')) el = el.parentElement;
-  return (el!.querySelector('[data-barras]')!.getAttribute('data-barras') ?? '').split('|');
+/** Categorias exibidas para o tipo (Receitas ou Despesas): seleciona o tipo no painel e lê a lista com os nomes. */
+const barras = (tipo: 'Receitas' | 'Despesas') => {
+  const botao = [...document.querySelectorAll('[aria-label="Tipo de categoria"] button')].find(b => b.textContent === tipo) as HTMLButtonElement;
+  if (botao.getAttribute('aria-pressed') !== 'true') fireEvent.click(botao);
+  return (document.querySelector('[data-barras]')!.getAttribute('data-barras') ?? '').split('|');
 };
 
 beforeEach(() => {
@@ -46,7 +47,7 @@ describe('Visão Geral · Retorno abatido dos depósitos via boleto', () => {
     // Receitas = Retorno 1000 − boleto 150 + Dinheiro 200 = 1050 (Depósitos fora, sem voltar a somar)
     await waitFor(() => expect(valorDoCard('Receitas')).toMatch(/1\.050,00/));
     expect(valorDoCard('Resultado')).toMatch(/950,00/);
-    await waitFor(() => expect(barras('Receitas por plano de contas')).toEqual(['Retorno', 'Dinheiro']));
+    await waitFor(() => expect(barras('Receitas')).toEqual(['Retorno', 'Dinheiro']));
     const rodape = [...document.querySelectorAll('tfoot tr')].find(t => t.textContent?.includes('Total do mês'))!;
     expect([...rodape.querySelectorAll('td')][1].textContent).toBe(valorDoCard('Receitas'));
     const dia = (d: string) => [...document.querySelectorAll('tbody tr')].find(t => t.textContent?.startsWith(d))!;

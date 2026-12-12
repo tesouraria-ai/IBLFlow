@@ -23,10 +23,12 @@ interface TopBarProps {
   avisoCompetencia?: boolean;
   /** Sino de Atividades (só administrador): abre a aba. */
   onAbrirAtividades?: () => void;
+  /** Visão Geral: o mês fica no cabeçalho da própria tela e a barra mostra "Atualizado às HH:MM". */
+  paginaVisaoGeral?: boolean;
 }
 
-export function TopBar({ toggleSidebar, avisoCompetencia = false, onAbrirAtividades }: TopBarProps) {
-  const { empresaSelecionada, setEmpresa, mesAno, setMesAno, modoLocal, empresas, clearData, modoCompetencia, setModoCompetencia } = useStore();
+export function TopBar({ toggleSidebar, avisoCompetencia = false, onAbrirAtividades, paginaVisaoGeral = false }: TopBarProps) {
+  const { empresaSelecionada, setEmpresa, mesAno, setMesAno, modoLocal, empresas, clearData, modoCompetencia, setModoCompetencia, ultimaCargaEm } = useStore();
   // Nome do usuário logado (user_metadata.nome); sem nome, o telefone formatado.
   const nomeUsuario = useNomeUsuario();
   const { escuro, definir } = useTema();
@@ -65,8 +67,8 @@ export function TopBar({ toggleSidebar, avisoCompetencia = false, onAbrirAtivida
           ))}
         </SelectBusca>
 
-        {/* Mês: o mesmo seletor do Calendário, para todas as abas (um mês só, global) */}
-        <SeletorMes />
+        {/* Mês: o mesmo seletor do Calendário, para todas as abas (um mês só, global). Na Visão Geral ele fica no cabeçalho da tela. */}
+        {!paginaVisaoGeral && <SeletorMes />}
 
         {/* Visão: caixa (dia do lançamento) ou competência (fechamento mensal) */}
         {/* O fundo verde é o ::before de .cf-segmentado e desliza para o botão escolhido (data-lado). */}
@@ -91,6 +93,9 @@ export function TopBar({ toggleSidebar, avisoCompetencia = false, onAbrirAtivida
             <WifiOff className="w-3 h-3" /><span>Modo local</span>
           </div>
         ) : <IndicadorConexao />}
+        {paginaVisaoGeral && ultimaCargaEm && (
+          <span className="hidden text-xs tabular-nums text-muted-foreground md:inline" data-atualizado>Atualizado às {new Date(ultimaCargaEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+        )}
         {onAbrirAtividades && <SinoAtividades aoAbrir={onAbrirAtividades} />}
         <button onClick={() => definir(escuro ? 'claro' : 'escuro')} className="p-2 hover:bg-muted rounded-lg" title={escuro ? 'Usar modo claro' : 'Usar modo escuro'} aria-label={escuro ? 'Usar modo claro' : 'Usar modo escuro'}>
           {escuro ? <Sun className="w-5 h-5 text-muted-foreground" /> : <Moon className="w-5 h-5 text-muted-foreground" />}
@@ -100,7 +105,8 @@ export function TopBar({ toggleSidebar, avisoCompetencia = false, onAbrirAtivida
         </button>
         {/* Menu do usuário: nome no topo → Alterar senha. */}
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-1 text-sm font-medium px-2 py-1.5 rounded-lg hover:bg-muted" aria-label="Menu do usuário">
+          <DropdownMenuTrigger className="flex items-center gap-2 text-sm font-medium px-1.5 py-1 rounded-lg hover:bg-muted" aria-label="Menu do usuário">
+            <span aria-hidden className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold tracking-wide text-foreground" data-avatar>{iniciaisDo(nomeUsuario)}</span>
             {nomeUsuario && <span className="hidden sm:inline-block max-w-[180px] truncate" title={nomeUsuario} data-usuario-logado>{nomeUsuario}</span>}
             <ChevronDown className="w-4 h-4 text-muted-foreground" />
           </DropdownMenuTrigger>
@@ -115,6 +121,12 @@ export function TopBar({ toggleSidebar, avisoCompetencia = false, onAbrirAtivida
       </div>
     </header>
   );
+}
+
+/** Iniciais do nome (até duas letras); sem nome, um traço. */
+export function iniciaisDo(nome?: string | null): string {
+  const partes = String(nome ?? '').trim().split(/\s+/).filter(p => /\p{L}/u.test(p));
+  return partes.slice(0, 2).map(p => p[0]!.toUpperCase()).join('') || '—';
 }
 
 const ROTULO_CONEXAO: Record<EstadoConexao, string> = { conectado: 'Conectado', sem_conexao: 'Sem conexão', reconectando: 'Reconectando' };

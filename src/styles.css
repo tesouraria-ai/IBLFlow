@@ -8,7 +8,8 @@
 @theme inline {
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-display: "Plus Jakarta Sans", "DM Sans", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Valores monetários: fonte sans com números tabulares (a classe font-mono continua existindo nas telas). */
+  --font-mono: "DM Sans", system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -37,6 +38,12 @@
   --color-ring: hsl(var(--ring));
   --color-ring-offset-background: hsl(var(--background));
   --color-overlay: hsl(0 0% 0% / 0.4);
+  --color-positivo: hsl(var(--positivo));
+  --color-negativo: hsl(var(--negativo));
+  --color-alerta: hsl(var(--alerta));
+  --color-grafite: hsl(var(--grafite));
+  --color-grade: hsl(var(--grade));
+  --color-marca: hsl(var(--marca));
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
   --color-chart-3: hsl(var(--chart-3));
@@ -76,26 +83,33 @@
 }
 
 :root {
-  --background: 120 20% 98%;
-  --foreground: 150 10% 15%;
-  --card: 0 0% 100%;
-  --card-foreground: 150 10% 15%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 150 10% 15%;
+  --background: 40 16% 97%;
+  --foreground: 30 8% 12%;
+  --card: 40 25% 99%;
+  --card-foreground: 30 8% 12%;
+  --popover: 40 25% 99%;
+  --popover-foreground: 30 8% 12%;
   --primary: 130 50% 20%;
   --primary-foreground: 0 0% 98%;
-  --secondary: 120 10% 94%;
-  --secondary-foreground: 150 10% 25%;
-  --muted: 120 10% 94%;
-  --muted-foreground: 150 5% 41%;
-  --accent: 120 15% 90%;
+  --secondary: 40 10% 93%;
+  --secondary-foreground: 30 8% 22%;
+  --muted: 40 10% 93%;
+  --muted-foreground: 30 4% 40%;
+  --accent: 40 12% 90%;
   --accent-foreground: 130 50% 20%;
   --destructive: 0 55% 50%;
   --destructive-foreground: 0 0% 98%;
-  --border: 120 10% 88%;
-  --input: 120 10% 85%;
+  --border: 40 9% 86%;
+  --input: 40 9% 82%;
   --ring: 130 50% 30%;
   --radius: 0.5rem;
+  /* Semânticas (sóbrias): positivo verde-musgo, negativo terracota, alerta âmbar, menu grafite, grade de gráfico. */
+  --positivo: 152 36% 30%;
+  --negativo: 12 48% 44%;
+  --alerta: 36 75% 31%;
+  --grafite: 150 7% 14%;
+  --grade: 40 8% 88%;
+  --marca: 130 50% 32%;
   --chart-1: 130 50% 25%;
   --chart-2: 210 60% 50%;
   --chart-3: 45 90% 55%;
@@ -165,30 +179,38 @@
 ::-webkit-scrollbar-corner { background: var(--color-muted); }
 
 
+.font-mono { font-variant-numeric: tabular-nums; }
+
 /* ---------- Modo escuro ----------
    Ativado pela classe .dark no <html> (ver src/lib/tema.ts). Padrão: preferência do sistema operacional. */
 html.dark,
 .dark {
   color-scheme: dark;
-  --background: 150 12% 8%;
-  --foreground: 120 10% 92%;
-  --card: 150 10% 11%;
-  --card-foreground: 120 10% 92%;
-  --popover: 150 10% 12%;
-  --popover-foreground: 120 10% 92%;
+  --background: 30 6% 8%;
+  --foreground: 40 10% 92%;
+  --card: 30 5% 11%;
+  --card-foreground: 40 10% 92%;
+  --popover: 30 5% 12%;
+  --popover-foreground: 40 10% 92%;
   --primary: 130 45% 40%;
   --primary-foreground: 0 0% 98%;
-  --secondary: 150 8% 17%;
-  --secondary-foreground: 120 10% 88%;
-  --muted: 150 8% 16%;
-  --muted-foreground: 120 6% 66%;
-  --accent: 150 10% 20%;
+  --secondary: 30 4% 16%;
+  --secondary-foreground: 40 8% 88%;
+  --muted: 30 4% 16%;
+  --muted-foreground: 35 5% 66%;
+  --accent: 30 5% 20%;
   --accent-foreground: 130 45% 72%;
   --destructive: 0 62% 52%;
   --destructive-foreground: 0 0% 98%;
-  --border: 150 8% 22%;
-  --input: 150 8% 27%;
+  --border: 30 4% 22%;
+  --input: 30 4% 27%;
   --ring: 130 45% 50%;
+  --positivo: 152 40% 62%;
+  --negativo: 12 62% 66%;
+  --alerta: 38 78% 64%;
+  --grafite: 150 8% 9%;
+  --grade: 30 4% 22%;
+  --marca: 130 45% 46%;
   --chart-1: 130 45% 50%;
   --chart-2: 210 70% 62%;
   --chart-3: 45 90% 60%;
@@ -290,7 +312,7 @@ html.dark,
 .dark .recharts-tooltip-cursor { fill: hsl(var(--muted)); }
 
 /* Barra lateral um pouco mais escura no modo escuro. */
-.dark .cf-sidebar { background-color: hsl(130 35% 11%); }
+.cf-sidebar { background-color: hsl(var(--grafite)); }
 
 
 /* ===================== Microinterações (só CSS: transform/opacity) =====================
@@ -364,6 +386,23 @@ tbody .cf-numero { animation: none; } /* linhas de tabela não animam */
 .cf-campo-invalido, [aria-invalid="true"]:is(input, textarea, select, button) { animation: cf-tremer var(--cf-dur-lento) var(--cf-ease-movimento); }
 .cf-msg-erro { animation: cf-numero var(--cf-dur-medio) var(--cf-ease-saida); }
 
+/* ---------- Visão Geral (apresentação nova) ----------
+   Entrada só na primeira abertura da sessão (classe .cf-vg-entrada, ver visao-geral.tsx): o herói sobe 8 px com fade e o
+   resto acompanha com 60 ms de atraso (tudo abaixo de 300 ms). backwards: depois da entrada, a opacidade volta ao normal
+   (o cf-carga de cada bloco continua controlando o esmaecimento). Troca de aba e de mês não animam a estrutura. */
+@keyframes cf-vg-subir { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.cf-vg-entrada [data-entrada] {
+  animation: cf-vg-subir 200ms var(--cf-ease-saida) backwards;
+  animation-delay: var(--cf-atraso, 0ms);
+}
+/* Botões e cartões clicáveis: 0.97 enquanto pressionados (160 ms). O hover fica em hover:, que o Tailwind já limita a (hover: hover). */
+.cf-vg-pressiona { transition: transform 160ms var(--cf-ease-saida), background-color 160ms var(--cf-ease-saida), color 160ms var(--cf-ease-saida), border-color 160ms var(--cf-ease-saida); }
+.cf-vg-pressiona:active { transform: scale(0.97); }
+/* Barras do Saldo por dia reagem ao hover (só com ponteiro de precisão). */
+.cf-vg-barra { transform-origin: bottom; transition: transform 160ms var(--cf-ease-saida), opacity 160ms var(--cf-ease-saida); }
+@media (hover: hover) { .cf-vg-barra:hover { transform: scaleY(1.05); } }
+/* Barra de proporção (herói): a largura muda só quando o dado novo chega; sem animação de crescimento. */
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -373,4 +412,12 @@ tbody .cf-numero { animation: none; } /* linhas de tabela não animam */
     transition-delay: 0ms !important;
   }
   .cf-esqueleto::after { display: none; }
+}
+
+/* Movimento reduzido: o que é só opacidade continua (fade de 200 ms); deslocamento e escala saem. */
+@media (prefers-reduced-motion: reduce) {
+  .cf-vg-entrada [data-entrada] { animation-name: cf-surgir !important; animation-duration: var(--cf-dur-medio) !important; animation-delay: 0ms !important; }
+  .cf-vg-pressiona:active, .cf-vg-barra:hover { transform: none !important; }
+  .cf-carga { transition-duration: var(--cf-dur-medio) !important; }
+  .cf-numero { animation-name: cf-surgir !important; animation-duration: var(--cf-dur-medio) !important; }
 }

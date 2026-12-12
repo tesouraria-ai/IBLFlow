@@ -52,11 +52,11 @@ describe('Visão Geral · segue o botão do topo; o app abre em Competência', (
     expect(screen.queryByRole('button', { name: 'Caixa' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Competência' })).toBeNull();
     expect(ultimoResumo()).toEqual(['competencia', 'pagamento', '2026-10']);
-    expect(document.body.textContent).toContain('Receitas e despesas por competência');
+    expect(document.body.textContent).toContain('Visão Competência');
 
     act(() => useStore.getState().setModoCompetencia(false)); // botão do topo → Caixa
     expect(ultimoResumo()).toEqual(['pagamento', 'pagamento', '2026-10']);
-    expect(document.body.textContent).toContain('visão Caixa');
+    expect(document.body.textContent).toContain('Visão Caixa');
 
     act(() => useStore.getState().setModoCompetencia(true)); // botão do topo → Competência
     expect(ultimoResumo()[0]).toBe('competencia');
