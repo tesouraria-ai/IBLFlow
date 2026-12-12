@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { StatusPonto, type TomStatus } from '@/components/ui/status-ponto';
 import { toast } from 'sonner';
 import { Bell, ChevronLeft, ChevronRight, Plus, ShieldAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import { cn } from '@/lib/utils';
 
 type Aba = 'todas' | 'atrasadas' | 'semana' | 'concluidas';
 
+const TOM_SITUACAO: Record<Situacao, TomStatus> = { atrasada: 'negativo', vence: 'alerta', no_prazo: 'info', concluida: 'positivo' };
 const COR_SITUACAO: Record<Situacao, { ponto: string; chip: string; barra: string; rotulo: string }> = {
   atrasada: { ponto: 'bg-red-600', barra: 'bg-red-600', chip: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300', rotulo: 'Atrasada' },
   vence: { ponto: 'bg-amber-600', barra: 'bg-amber-600', chip: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', rotulo: 'Vence em breve' },
@@ -408,9 +410,7 @@ export function Atividades({ filtroInicial }: { filtroInicial?: 'atrasadas' }) {
                   <div className="flex items-center gap-3 flex-wrap sm:justify-end">
                     <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-lg', COR_PRIORIDADE[i.prioridade])}>{ROTULO_PRIORIDADE[i.prioridade]}</span>
                     <div className="flex flex-col items-end gap-1 min-w-[140px]">
-                      <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap', cor.chip)}>
-                        {rotuloPrazo(i.prazo, hoje, i.concluida)}
-                      </span>
+                      <StatusPonto tom={TOM_SITUACAO[i.situacao]} texto={rotuloPrazo(i.prazo, hoje, i.concluida)} className="whitespace-nowrap text-[13px]" />
                       <span className="text-xs text-muted-foreground">{dataCurta(i.prazo)}</span>
                     </div>
                   </div>

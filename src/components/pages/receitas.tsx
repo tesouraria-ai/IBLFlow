@@ -55,6 +55,7 @@ import { FiltroPeriodoMes } from '@/components/filtro-periodo-mes';
 import { ehMesInteiro, noPeriodo, periodoDoMes, textoPeriodo, type PeriodoMes } from '@/lib/periodo-mes';
 import { diaDaReceita } from '@/lib/tipos-receita';
 import { rotuloEstornoSisgp } from '@/lib/receitas-sisgp-sync';
+import { StatusPonto } from '@/components/ui/status-ponto';
 
 /** Recebida: do extrato, com data de recebimento ou conciliada. Rejeitada nunca é recebida (a data fica só no histórico). */
 function receitaExecutada(m: any): boolean { return !lancamentoRejeitado(m) && (m?.origem === 'extrato' || Boolean(m?.dataPagamento) || m?.status === 'conciliado'); }
@@ -509,21 +510,13 @@ export function Receitas() {
                     <td className={`py-2.5 px-3 text-right font-mono text-green-700 ${receitaCancelada(m) ? 'line-through' : ''}`}>{formatCurrency(m?.valor)}</td>
                     <td className="py-2.5 px-3 text-center">
                       {lancamentoRejeitado(m) ? (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-700 dark:bg-zinc-500/25 dark:text-zinc-300 inline-flex items-center gap-1" title={`${m?.motivoRejeicao ? `Motivo: ${m.motivoRejeicao}` : 'Rejeitada'} · fora dos totais`} data-status-rejeitada>
-                          <Ban className="w-3 h-3" />Rejeitada
-                        </span>
+                        <StatusPonto tom="negativo" texto="Rejeitada" title={`${m?.motivoRejeicao ? `Motivo: ${m.motivoRejeicao}` : 'Rejeitada'} · fora dos totais`} data-status-rejeitada />
                       ) : receitaCancelada(m) ? (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground inline-flex items-center gap-1" title={rotuloEstornoSisgp((m as any).canceladoSisgp) ?? 'Cancelada · fora dos totais'} data-status-cancelada>
-                          <Ban className="w-3 h-3" />Cancelada
-                        </span>
+                        <StatusPonto tom="apagado" texto="Cancelada" title={rotuloEstornoSisgp((m as any).canceladoSisgp) ?? 'Cancelada · fora dos totais'} data-status-cancelada />
                       ) : recebido ? (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-50 text-green-700 inline-flex items-center gap-1">
-                          <CheckCircle className="w-3 h-3" />Recebida
-                        </span>
+                        <StatusPonto tom="positivo" texto="Recebida" />
                       ) : (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3" />Prevista
-                        </span>
+                        <StatusPonto tom="neutro" texto="Prevista" />
                       )}
                     </td>
                     <td className="py-2.5 px-2 text-center sticky right-0 bg-card shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.15)]" data-acoes>

@@ -65,6 +65,7 @@ import { temConciliacaoParaDesfazer } from '@/lib/conciliacao-regras';
 import { sisgpAposEdicao } from '@/lib/sisgp-edicao';
 import { useServerFn } from '@tanstack/react-start';
 import { Button } from '@/components/ui/button';
+import { StatusPonto, type TomStatus } from '@/components/ui/status-ponto';
 import { formatoCarga } from '@/components/valor-carga';
 import { conferirFilialDaEdicao } from '@/lib/cadastro-empresa-filial';
 import { campoDescricaoResumo, nomesDeDescricaoResumo, campoResumoFechamento, entraResumoFechamento, erroFlagResumo, passaFiltroResumo, type FiltroResumo } from '@/lib/fechamento-resumo';
@@ -1050,17 +1051,10 @@ function AjudaTela() {
   );
 }
 
-const COR_STATUS: Record<StatusPrincipal, string> = {
-  a_vencer: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  vencido: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300',
-  enviado: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
-  aprovado: 'bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300',
-  recusado: 'bg-red-100 text-red-800 dark:bg-red-500/25 dark:text-red-200',
-  conciliado: 'bg-green-700 text-white dark:bg-green-600',
-  pago: 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
-  extrato_pendente: 'bg-orange-50 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300',
-  cancelado: 'bg-muted text-muted-foreground line-through',
-  rejeitado: 'bg-zinc-200 text-zinc-700 line-through dark:bg-zinc-500/25 dark:text-zinc-300',
+// Tom do ponto por status principal (mesmo rótulo; só a apresentação muda).
+const TOM_STATUS: Record<StatusPrincipal, TomStatus> = {
+  a_vencer: 'alerta', vencido: 'negativo', enviado: 'roxo', aprovado: 'roxo', recusado: 'negativo',
+  conciliado: 'positivo', pago: 'info', extrato_pendente: 'alerta', cancelado: 'apagado', rejeitado: 'apagado',
 };
 /** Status único do lançamento (coluna Status). Recusado mostra o motivo no tooltip. */
 const COR_COLUNA_PAGAMENTO: Record<string, string> = {
@@ -1083,9 +1077,8 @@ export function SituacaoPagamentoSelo({ m }: { m: any }) {
 
 export function StatusLancamento({ m, eventos, hoje }: { m: any; eventos: EventoAprovacao[]; hoje: string }) {
   const { status, titulo } = statusPrincipal(m, eventos, hoje);
-  const icone = status === 'conciliado' || status === 'pago' ? <CheckCircle className="w-3 h-3" /> : status === 'enviado' ? <Send className="w-3 h-3" /> : status === 'aprovado' ? <ThumbsUp className="w-3 h-3" /> : status === 'recusado' ? <Ban className="w-3 h-3" /> : status === 'a_vencer' ? <Clock className="w-3 h-3" /> : null;
-  // Cabe na coluna em até 2 linhas (ex.: "Enviado ao / banco"), sem cortar.
-  return <span title={titulo} data-status={status} className={`text-[11px] leading-tight px-2 py-0.5 rounded-xl inline-flex items-center justify-center gap-1 text-center max-w-full line-clamp-2 ${COR_STATUS[status]}`}>{icone && <span className="shrink-0">{icone}</span>}<span>{ROTULO_STATUS_PRINCIPAL[status]}</span></span>;
+  // Ponto colorido + texto: sem pílula. Quebra em até 2 linhas na coluna, sem cortar.
+  return <StatusPonto tom={TOM_STATUS[status]} texto={<span className={status === 'cancelado' || status === 'rejeitado' ? 'line-through' : undefined}>{ROTULO_STATUS_PRINCIPAL[status]}</span>} title={titulo} data-status={status} className="line-clamp-2" />;
 }
 
 /** Detalhe do lançamento: todos os campos, com os textos completos (descrição, dados para pagamento, código de

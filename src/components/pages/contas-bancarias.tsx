@@ -1,5 +1,6 @@
 'use client';
 import { SelectBusca } from '@/components/select-busca';
+import { StatusPonto } from '@/components/ui/status-ponto';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useStore } from '@/lib/store';
@@ -155,13 +156,13 @@ export function ContasBancarias() {
                 <td className="p-3 text-xs">{b.tipo === 'caixa' ? 'Caixa' : 'Banco'}</td>
                 <td className="p-3 text-right font-mono">{formatCurrency(b.saldoInicial)}</td>
                 <td className="p-3 text-center">
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${b.ativa === false ? 'bg-muted text-muted-foreground' : 'bg-green-50 text-green-700'}`}>{b.ativa === false ? 'Inativa' : 'Ativa'}</span>
+                  <StatusPonto tom={b.ativa === false ? 'apagado' : 'positivo'} texto={b.ativa === false ? 'Inativa' : 'Ativa'} />
                 </td>
                 <td className="p-3 text-center" data-conciliacao={entraNaConciliacao(b) ? 'sim' : 'nao'}>
                   {isAdmin
                     ? <button type="button" disabled={salvando} onClick={() => aplicarConciliacao([b.id], !entraNaConciliacao(b))} title={entraNaConciliacao(b) ? 'Tirar da conciliação' : 'Marcar na conciliação'} aria-label={`Entra na conciliação: ${b.nome}`} aria-pressed={entraNaConciliacao(b)}
                       className={`text-xs px-2 py-0.5 rounded-full ${entraNaConciliacao(b) ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'}`}>{entraNaConciliacao(b) ? 'Sim' : 'Não'}</button>
-                    : <span className={`text-xs px-2 py-0.5 rounded-full ${entraNaConciliacao(b) ? 'bg-sky-50 text-sky-800' : 'bg-amber-50 text-amber-800'}`}>{entraNaConciliacao(b) ? 'Sim' : 'Não'}</span>}
+                    : <StatusPonto tom={entraNaConciliacao(b) ? 'info' : 'alerta'} texto={entraNaConciliacao(b) ? 'Sim' : 'Não'} />}
                 </td>
                 {isAdmin && (
                   <td className="p-3">

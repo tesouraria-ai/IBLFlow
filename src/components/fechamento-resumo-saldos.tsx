@@ -9,6 +9,7 @@ import { valorDoTexto } from '@/lib/valor-reais';
 import type { Fechamento } from '@/lib/fechamento';
 import type { Apuracao, ApuracaoEmpresa, LinhaApuracao } from '@/lib/apuracao-saldos';
 import { ROTULO_SITUACAO, type ConferenciaApuracao } from '@/lib/conferencia-apuracao';
+import { StatusPonto } from '@/components/ui/status-ponto';
 import { excluirLinhaResumo, salvarLinhaResumo, textoAvisoHistorico, validarLinhaResumo, type ItemResumo, type LadoResumo, type LinhaResumo } from '@/lib/fechamento-resumo';
 
 const ORIGEM: Record<string, string> = { manual: 'Histórico', automatica: 'Automática (saldo final geral)', lancamento: 'Lançamento marcado' };
@@ -210,11 +211,7 @@ function ApuracaoDetalhada({ f, apuracao }: { f: Fechamento; apuracao: Apuracao 
   );
 }
 
-const COR_SITUACAO = {
-  confere: 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-800',
-  proximo: 'bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-800',
-  divergente: 'bg-red-50 text-red-800 border-red-300 dark:bg-red-500/10 dark:text-red-300 dark:border-red-800',
-} as const;
+const TOM_CONFERENCIA = { confere: 'positivo', proximo: 'alerta', divergente: 'negativo' } as const;
 const mmaaaa = (mes: string) => `${mes.slice(5, 7)}/${mes.slice(0, 4)}`;
 const pct = (v: number | null) => (v === null ? '—' : `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
 
@@ -248,7 +245,7 @@ function QuadroConferencia({ c, mes, isAdmin }: { c: PropsConferencia; mes: stri
               <tr className="border-b"><td className="py-1.5">Resultado do mês — total do grupo (Apuração de Saldos)</td><td className="py-1.5 text-right font-mono" data-conf-apuracao>{formatCurrency(d.resultadoApuracao)}</td></tr>
               <tr className="border-b font-semibold"><td className="py-1.5">Diferença (Apuração − Fechamento)</td><td className="py-1.5 text-right font-mono" data-conf-diferenca>{formatCurrency(d.diferenca)} <span className="text-xs font-normal text-muted-foreground">({pct(d.percentual)} das receitas do mês)</span></td></tr>
               <tr><td className="py-1.5">Situação</td><td className="py-1.5 text-right">
-                <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full border ${COR_SITUACAO[d.situacao]}`} data-situacao={d.situacao}>{ROTULO_SITUACAO[d.situacao]}</span>
+                <StatusPonto tom={TOM_CONFERENCIA[d.situacao]} texto={ROTULO_SITUACAO[d.situacao]} data-situacao={d.situacao} />
               </td></tr>
             </tbody>
           </table>
